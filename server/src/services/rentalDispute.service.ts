@@ -151,6 +151,20 @@ export const resolveRentalDispute = async (
         throw new AppError("Unsupported rental dispute resolution.", 400);
     }
 
+    const depositRequired =
+        order.rentalDepositAmount !== null &&
+        order.rentalDepositAmount.gt(0);
+
+    if (
+        !depositRequired &&
+        resolution === RentalDisputeResolution.CAPTURE_DEPOSIT
+    ) {
+        throw new AppError(
+            "This rental order does not have a security deposit to capture.",
+            409
+        );
+    }
+
     if (dispute.status === RentalDisputeStatus.OPEN) {
         const claimed =
             await rentalDisputeRepository.claimRentalDisputeForResolution(
@@ -167,10 +181,12 @@ export const resolveRentalDispute = async (
     }
 
     // A payment error can follow provider success. Keep the claim for a same-outcome retry.
-    const settleDeposit = resolution === RentalDisputeResolution.RELEASE_DEPOSIT
-        ? releaseRentalDeposit
-        : captureRentalDeposit;
-    await settleDeposit(dispute.orderId, paymentProvider);
+    if (depositRequired) {
+        const settleDeposit = resolution === RentalDisputeResolution.RELEASE_DEPOSIT
+            ? releaseRentalDeposit
+            : captureRentalDeposit;
+        await settleDeposit(dispute.orderId, paymentProvider);
+    }
 
     const resolved =
         await rentalDisputeRepository

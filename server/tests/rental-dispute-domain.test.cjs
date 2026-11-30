@@ -354,12 +354,73 @@ const createRentalOrder = ({
   status = OrderStatus.RETURN_PENDING,
   buyerId = 'buyer-1',
   sellerId = 'seller-1',
+  rentalDepositAmount = new Prisma.Decimal(50),
 } = {}) => ({
   id,
   transactionType: 'RENT',
   status,
   buyerId,
   sellerId,
+  rentalDepositAmount,
+});
+
+test("deposit-free rental can resolve with RELEASE_DEPOSIT without a payment operation", async () => {
+  const order = createRentalOrder({ rentalDepositAmount: null });
+  orders.set(order.id, order);
+
+  disputeById = {
+    id: "deposit-free-release",
+    orderId: order.id,
+    openedById: "buyer-1",
+    reason: "Return review",
+    details: null,
+    status: RentalDisputeStatus.OPEN,
+    resolution: null,
+    resolvedAt: null,
+  };
+  existingDispute = disputeById;
+
+  const resolved = await resolveRentalDispute(
+    disputeById.id,
+    RentalDisputeResolution.RELEASE_DEPOSIT,
+    {}
+  );
+
+  assert.equal(resolved.status, RentalDisputeStatus.RESOLVED);
+  assert.equal(resolved.resolution, RentalDisputeResolution.RELEASE_DEPOSIT);
+  assert.equal(captureCalls, 0);
+  assert.equal(releaseCalls, 0);
+  assert.equal(claimCalls, 1);
+  assert.equal(finalizeCalls, 1);
+});
+
+test("deposit-free rental cannot resolve with CAPTURE_DEPOSIT", async () => {
+  const order = createRentalOrder({ rentalDepositAmount: null });
+  orders.set(order.id, order);
+
+  disputeById = {
+    id: "deposit-free-capture",
+    orderId: order.id,
+    openedById: "buyer-1",
+    reason: "Return review",
+    details: null,
+    status: RentalDisputeStatus.OPEN,
+    resolution: null,
+    resolvedAt: null,
+  };
+  existingDispute = disputeById;
+
+  await assert.rejects(
+    resolveRentalDispute(disputeById.id, RentalDisputeResolution.CAPTURE_DEPOSIT, {}),
+    (error) => error.statusCode === 409
+  );
+
+  assert.equal(disputeById.status, RentalDisputeStatus.OPEN);
+  assert.equal(disputeById.resolution, null);
+  assert.equal(claimCalls, 0);
+  assert.equal(captureCalls, 0);
+  assert.equal(releaseCalls, 0);
+  assert.equal(finalizeCalls, 0);
 });
 
 test('opening a dispute for a missing order returns 404', async () => {
