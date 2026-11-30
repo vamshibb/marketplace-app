@@ -109,8 +109,6 @@ export const resolveRentalDispute = async (
         );
     }
 
-    let freshlyClaimed = false;
-
     if (dispute.status === RentalDisputeStatus.RESOLVING) {
         if (dispute.resolution === null) {
             throw new AppError(
@@ -146,6 +144,13 @@ export const resolveRentalDispute = async (
         );
     }
 
+    if (
+        resolution !== RentalDisputeResolution.RELEASE_DEPOSIT &&
+        resolution !== RentalDisputeResolution.CAPTURE_DEPOSIT
+    ) {
+        throw new AppError("Unsupported rental dispute resolution.", 400);
+    }
+
     if (dispute.status === RentalDisputeStatus.OPEN) {
         const claimed =
             await rentalDisputeRepository.claimRentalDisputeForResolution(
@@ -159,43 +164,13 @@ export const resolveRentalDispute = async (
                 409
             );
         }
-
-        freshlyClaimed = true;
     }
 
-    try {
-        if (
-            resolution ===
-            RentalDisputeResolution.RELEASE_DEPOSIT
-        ) {
-            await releaseRentalDeposit(
-                dispute.orderId,
-                paymentProvider
-            );
-        } else if (
-            resolution ===
-            RentalDisputeResolution.CAPTURE_DEPOSIT
-        ) {
-            await captureRentalDeposit(
-                dispute.orderId,
-                paymentProvider
-            );
-        } else {
-            throw new AppError(
-                "Unsupported rental dispute resolution.",
-                400
-            );
-        }
-    } catch (error) {
-        if (freshlyClaimed) {
-            await rentalDisputeRepository
-                .reopenRentalDisputeAfterResolutionFailure(
-                    dispute.id
-                );
-        }
-
-        throw error;
-    }
+    // A payment error can follow provider success. Keep the claim for a same-outcome retry.
+    const settleDeposit = resolution === RentalDisputeResolution.RELEASE_DEPOSIT
+        ? releaseRentalDeposit
+        : captureRentalDeposit;
+    await settleDeposit(dispute.orderId, paymentProvider);
 
     const resolved =
         await rentalDisputeRepository

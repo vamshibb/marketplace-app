@@ -967,43 +967,64 @@ test(
   }
 );
 
-test(
-  "deposit failure reopens dispute and clears intended resolution",
-  async () => {
-    const order = createRentalOrder();
-    orders.set(order.id, order);
+for (const [resolution, oppositeResolution, callsAfterFailure, callsAfterRetry] of [
+  [RentalDisputeResolution.CAPTURE_DEPOSIT, RentalDisputeResolution.RELEASE_DEPOSIT, [1, 0], [2, 0]],
+  [RentalDisputeResolution.RELEASE_DEPOSIT, RentalDisputeResolution.CAPTURE_DEPOSIT, [0, 1], [0, 2]],
+]) {
+  test(
+    `${resolution} failure preserves the claim and only the same resolution can resume`,
+    async () => {
+      const order = createRentalOrder();
+      orders.set(order.id, order);
 
-    disputeById = {
-      id: "dispute-deposit-failure",
-      orderId: order.id,
-      openedById: "seller-1",
-      reason: "Damage",
-      details: null,
-      status: RentalDisputeStatus.OPEN,
-      resolution: null,
-      resolvedAt: null,
-    };
+      disputeById = {
+        id: "dispute-deposit-failure",
+        orderId: order.id,
+        openedById: "seller-1",
+        reason: "Damage",
+        details: null,
+        status: RentalDisputeStatus.OPEN,
+        resolution: null,
+        resolvedAt: null,
+      };
 
-    existingDispute = disputeById;
-    depositError = new Error("Deposit capture failed");
+      existingDispute = disputeById;
+      depositError = new Error("Deposit operation failed");
 
-    await assert.rejects(
-      resolveRentalDispute(
-        disputeById.id,
-        RentalDisputeResolution.CAPTURE_DEPOSIT,
-        {}
-      ),
-      /Deposit capture failed/
-    );
+      await assert.rejects(
+        resolveRentalDispute(
+          disputeById.id,
+          resolution,
+          {}
+        ),
+        /Deposit operation failed/
+      );
 
-    assert.equal(claimCalls, 1);
-    assert.equal(captureCalls, 1);
-    assert.equal(finalizeCalls, 0);
-    assert.equal(reopenCalls, 1);
-    assert.equal(disputeById.status, RentalDisputeStatus.OPEN);
-    assert.equal(disputeById.resolution, null);
-  }
-);
+      assert.equal(claimCalls, 1);
+      assert.deepEqual([captureCalls, releaseCalls], callsAfterFailure);
+      assert.equal(finalizeCalls, 0);
+      assert.equal(reopenCalls, 0);
+      assert.equal(disputeById.status, RentalDisputeStatus.RESOLVING);
+      assert.equal(disputeById.resolution, resolution);
+
+      depositError = null;
+      await assert.rejects(
+        resolveRentalDispute(disputeById.id, oppositeResolution, {}),
+        (error) => error.statusCode === 409
+      );
+      assert.deepEqual([captureCalls, releaseCalls], callsAfterFailure);
+      assert.equal(finalizeCalls, 0);
+
+      const resolved = await resolveRentalDispute(disputeById.id, resolution, {});
+      assert.equal(resolved.status, RentalDisputeStatus.RESOLVED);
+      assert.equal(resolved.resolution, resolution);
+      assert.equal(claimCalls, 1);
+      assert.equal(finalizeCalls, 1);
+      assert.equal(reopenCalls, 0);
+      assert.deepEqual([captureCalls, releaseCalls], callsAfterRetry);
+    }
+  );
+}
 
 test(
   "mismatched finalization resolution cannot finalize dispute",
