@@ -13,6 +13,7 @@ import * as orderRepository from "../repositories/order.repository";
 import * as productRepository from "../repositories/product.repository";
 import * as notificationService from "./notification.service";
 import * as paymentService from "./payment.service";
+import { getConfiguredPaymentProvider } from "./paymentProvider";
 import { publishOrderChanged } from "../utils/userRealtimePublisher";
 
 type OrderRecord = NonNullable<
@@ -462,7 +463,8 @@ export const transitionRental = async (
 
   if (
     order.transactionType !== "RENT" ||
-    order.status !== transition.from
+    (order.status !== transition.from &&
+      !(action === "confirm-return" && order.status === OrderStatus.COMPLETED))
   ) {
     throw new AppError(
       `Only ${transition.from} rental orders support this action.`,
@@ -509,15 +511,34 @@ export const transitionRental = async (
 
     updated = result.order;
   } else if (action === "confirm-return") {
-    const result =
-      await orderRepository.confirmRentalReturnAtomically(
+    let result =
+      await orderRepository.prepareRentalReturnAtomically(
         orderId,
         userId
       );
 
+    if (result.kind === "release-required") {
+      await paymentService.releaseRentalDeposit(
+        orderId,
+        getConfiguredPaymentProvider()
+      );
+      result = await orderRepository.confirmRentalReturnAtomically(orderId, userId);
+    }
+
+    if (result.kind === "already-completed") {
+      return toOrderDTO(result.order);
+    }
+
     if (result.kind === "open-dispute") {
       throw new AppError(
-        "Resolve the open rental dispute before confirming the return.",
+        "Resolve the rental dispute before confirming the return.",
+        409
+      );
+    }
+
+    if (result.kind === "deposit-conflict" || result.kind === "release-required") {
+      throw new AppError(
+        "Rental deposit settlement must match the return outcome before completion.",
         409
       );
     }

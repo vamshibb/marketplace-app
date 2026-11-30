@@ -2,6 +2,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { prisma, fixtures, raceTransactions } = require('./helpers/database.cjs');
 const orders = require('../src/services/order.service.ts');
+const { prepareRentalReturnAtomically } = require('../src/repositories/order.repository.ts');
 const rentalDisputes = require('../src/services/rentalDispute.service.ts');
 const products = require('../src/services/product.service.ts');
 const blocks = require('../src/services/availabilityBlock.service.ts');
@@ -296,11 +297,9 @@ test('rental lifecycle enforces accepted -> active -> return_pending -> complete
   await orders.transitionRental(order.id, f.seller.id, 'confirm-return');
   assert.equal(await status(order.id), 'COMPLETED');
 
-  // Completed rental cannot transition again.
-  await assert.rejects(
-    orders.transitionRental(order.id, f.seller.id, 'confirm-return'),
-    conflict
-  );
+  // Confirmation retries return the completed order without publishing again.
+  const retry = await orders.transitionRental(order.id, f.seller.id, 'confirm-return');
+  assert.equal(retry.status, 'COMPLETED');
 
   await assert.rejects(
     orders.transitionRental(order.id, f.buyer.id, 'return')
@@ -400,5 +399,156 @@ test(
         'OPEN'
       );
     }
+  }
+);
+
+test(
+  'opening a dispute races safely with claiming ordinary return settlement',
+  async t => {
+    const product = await f.product('RENT', 1);
+    const order = await orders.createOrder(product.id, f.buyer.id, {
+      quantity: 1,
+      requestedFrom: new Date(`${window.from}T00:00:00Z`),
+      requestedTo: new Date(`${window.to}T00:00:00Z`),
+    });
+    t.after(async () => {
+      await prisma.$transaction([
+        prisma.rentalDispute.deleteMany({ where: { orderId: order.id } }),
+        prisma.payment.deleteMany({ where: { orderId: order.id } }),
+      ]);
+    });
+
+    await prisma.order.update({
+      where: { id: order.id },
+      data: {
+        status: 'RETURN_PENDING',
+        rentalDepositAmount: '50.00',
+        payments: {
+          create: {
+            purpose: 'RENT_DEPOSIT',
+            status: 'AUTHORIZED',
+            amount: '50.00',
+            currency: order.currency,
+            provider: 'stripe',
+            providerPaymentId: `pi_test_${order.id}`,
+            idempotencyKey: `return-settlement-${order.id}`,
+          },
+        },
+      },
+    });
+
+    const openDispute = () => rentalDisputes.openRentalDispute(
+      order.id, f.buyer.id, 'Return condition needs review'
+    );
+    const [disputeResult, settlementResult] = await raceTransactions(
+      openDispute,
+      () => prepareRentalReturnAtomically(order.id, f.seller.id)
+    );
+
+    assert.equal(settlementResult.status, 'fulfilled', settlementResult.reason?.message);
+    const disputeWon = disputeResult.status === 'fulfilled';
+    const settlementWon = settlementResult.value.kind === 'release-required';
+    assert.equal(Number(disputeWon) + Number(settlementWon), 1);
+
+    const finalOrder = await prisma.order.findUniqueOrThrow({
+      where: { id: order.id },
+      select: { status: true, returnSettlementStartedAt: true, rentalDispute: true },
+    });
+    assert.equal(finalOrder.status, 'RETURN_PENDING');
+
+    if (disputeWon) {
+      assert.equal(settlementResult.value.kind, 'open-dispute');
+      assert.equal(finalOrder.rentalDispute?.status, 'OPEN');
+      assert.equal(finalOrder.returnSettlementStartedAt, null);
+    } else {
+      assert.equal(disputeResult.reason.statusCode, 409);
+      assert.ok(finalOrder.returnSettlementStartedAt instanceof Date);
+      assert.equal(finalOrder.rentalDispute, null);
+      await assert.rejects(openDispute, conflict);
+    }
+  }
+);
+
+test(
+  'confirm-return is blocked while a rental dispute is resolving',
+  async () => {
+    const p = await f.product('RENT', 1);
+
+    const request = {
+      quantity: 1,
+      requestedFrom: new Date(`${window.from}T00:00:00Z`),
+      requestedTo: new Date(`${window.to}T00:00:00Z`),
+    };
+
+    const order = await orders.createOrder(
+      p.id,
+      f.buyer.id,
+      request
+    );
+
+    await orders.acceptOrder(
+      order.id,
+      f.seller.id
+    );
+
+    await orders.transitionRental(
+      order.id,
+      f.seller.id,
+      'start'
+    );
+
+    await orders.transitionRental(
+      order.id,
+      f.buyer.id,
+      'return'
+    );
+
+    await rentalDisputes.openRentalDispute(
+      order.id,
+      f.buyer.id,
+      'Return condition needs review'
+    );
+
+    await prisma.rentalDispute.update({
+      where: { orderId: order.id },
+      data: {
+        status: 'RESOLVING',
+        resolution: 'CAPTURE_DEPOSIT',
+      },
+    });
+
+    await assert.rejects(
+      orders.transitionRental(
+        order.id,
+        f.seller.id,
+        'confirm-return'
+      ),
+      conflict
+    );
+
+    const finalOrder =
+      await prisma.order.findUniqueOrThrow({
+        where: { id: order.id },
+      });
+
+    const dispute =
+      await prisma.rentalDispute.findUniqueOrThrow({
+        where: { orderId: order.id },
+      });
+
+    assert.equal(
+      finalOrder.status,
+      'RETURN_PENDING'
+    );
+
+    assert.equal(
+      dispute.status,
+      'RESOLVING'
+    );
+
+    assert.equal(
+      dispute.resolution,
+      'CAPTURE_DEPOSIT'
+    );
   }
 );

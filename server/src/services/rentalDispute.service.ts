@@ -68,6 +68,12 @@ export const openRentalDispute = async (
                 409
             );
 
+        case "return-settlement-started":
+            throw new AppError(
+                "Return settlement has already started.",
+                409
+            );
+
         case "conflict":
             throw new AppError(
                 "Rental dispute state changed concurrently. Please refresh and try again.",

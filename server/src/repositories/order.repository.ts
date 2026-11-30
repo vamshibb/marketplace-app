@@ -5,13 +5,16 @@ import {
   OrderStatus, PaymentPurpose,
   PaymentStatus,
   Prisma,
+  RentalDisputeResolution,
+  RentalDisputeStatus,
 } from "../generated/prisma";
 import { prisma } from "../prisma/client";
 import { normalizeTransactionConflict } from "../utils/transactionConflict";
 
-export const confirmRentalReturnAtomically = async (
+const settleRentalReturnAtomically = async (
   id: string,
-  sellerId: string
+  sellerId: string,
+  phase: "prepare" | "complete"
 ) => {
   for (let attempt = 0; ; attempt += 1) {
     try {
@@ -24,19 +27,63 @@ export const confirmRentalReturnAtomically = async (
         if (
           !order ||
           order.sellerId !== sellerId ||
-          order.transactionType !== "RENT" ||
-          order.status !== OrderStatus.RETURN_PENDING
+          order.transactionType !== "RENT"
         ) {
+          return { kind: "conflict" as const };
+        }
+
+        if (order.status === OrderStatus.COMPLETED) {
+          return { kind: "already-completed" as const, order };
+        }
+
+        if (order.status !== OrderStatus.RETURN_PENDING) {
           return { kind: "conflict" as const };
         }
 
         const dispute = await tx.rentalDispute.findUnique({
           where: { orderId: id },
+          select: { status: true, resolution: true },
+        });
+
+        if (dispute?.status === RentalDisputeStatus.OPEN ||
+          dispute?.status === RentalDisputeStatus.RESOLVING) {
+          return { kind: "open-dispute" as const };
+        }
+
+        const depositRequired = order.rentalDepositAmount?.gt(0) ?? false;
+        const deposit = await tx.payment.findUnique({
+          where: { orderId_purpose: { orderId: id, purpose: PaymentPurpose.RENT_DEPOSIT } },
           select: { status: true },
         });
 
-        if (dispute?.status === "OPEN") {
-          return { kind: "open-dispute" as const };
+        if (depositRequired !== Boolean(deposit)) {
+          return { kind: "deposit-conflict" as const };
+        }
+
+        if (dispute?.status === RentalDisputeStatus.RESOLVED) {
+          const settlementMatches =
+            (dispute.resolution === RentalDisputeResolution.RELEASE_DEPOSIT &&
+              deposit?.status === PaymentStatus.CANCELLED) ||
+            (dispute.resolution === RentalDisputeResolution.CAPTURE_DEPOSIT &&
+              deposit?.status === PaymentStatus.CAPTURED);
+          if (order.returnSettlementStartedAt || !settlementMatches) {
+            return { kind: "deposit-conflict" as const };
+          }
+        } else if (deposit && deposit.status !== PaymentStatus.CANCELLED) {
+          if (phase !== "prepare" || deposit.status !== PaymentStatus.AUTHORIZED) {
+            return { kind: "deposit-conflict" as const };
+          }
+
+          // The committed claim closes dispute opening before touching the provider.
+          if (!order.returnSettlementStartedAt) {
+            await tx.order.update({
+              where: { id, sellerId, status: OrderStatus.RETURN_PENDING },
+              data: { returnSettlementStartedAt: new Date() },
+              select: { id: true },
+            });
+          }
+
+          return { kind: "release-required" as const };
         }
 
         const updated = await tx.order.update({
@@ -87,6 +134,13 @@ export const confirmRentalReturnAtomically = async (
     }
   }
 };
+
+export const prepareRentalReturnAtomically = (id: string, sellerId: string) =>
+  settleRentalReturnAtomically(id, sellerId, "prepare");
+
+export const confirmRentalReturnAtomically = (id: string, sellerId: string) =>
+  settleRentalReturnAtomically(id, sellerId, "complete");
+
 // Stock and order status commit together. The stock predicate prevents
 // overselling; a failed conditional order update rolls back the decrement.
 export const acceptSaleOrder = async (id: string, sellerId: string) => {
@@ -186,6 +240,7 @@ export const orderSelect = {
   subtotal: true,
   rentalDays: true,
   rentalDepositAmount: true,
+  returnSettlementStartedAt: true,
   status: true,
   transactionType: true,
   requestedFrom: true,

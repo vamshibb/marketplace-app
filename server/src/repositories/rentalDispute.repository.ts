@@ -184,6 +184,7 @@ export const openRentalDisputeAtomically = async ({
             sellerId: true,
             transactionType: true,
             status: true,
+            returnSettlementStartedAt: true,
           },
         });
 
@@ -204,6 +205,10 @@ export const openRentalDisputeAtomically = async ({
           order.sellerId !== openedById
         ) {
           return { kind: "forbidden" as const };
+        }
+
+        if (order.returnSettlementStartedAt) {
+          return { kind: "return-settlement-started" as const };
         }
 
         const existing =

@@ -309,6 +309,7 @@ model Order {
   requestedFrom DateTime?
   requestedTo   DateTime?
   notes         String?
+  returnSettlementStartedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
