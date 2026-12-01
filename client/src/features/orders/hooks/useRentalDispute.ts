@@ -16,11 +16,7 @@ import {
   openRentalDispute,
   type RentalDispute,
 } from "../api/orderApi";
-
-const disputeQueryKey = (
-  userId: string | undefined,
-  orderId: string
-) => ["orders", userId, "dispute", orderId] as const;
+import { ordersQueryKeys } from "../queryKeys";
 
 export const useRentalDisputeQuery = (
   orderId: string,
@@ -30,7 +26,7 @@ export const useRentalDisputeQuery = (
   const token = useAuthStore((state) => state.token);
 
   return useQuery({
-    queryKey: disputeQueryKey(user?.id, orderId),
+    queryKey: ordersQueryKeys.dispute(user?.id, orderId),
 
     queryFn: async (): Promise<RentalDispute | null> => {
       try {
@@ -91,7 +87,7 @@ export const useOpenRentalDisputeMutation = (
 
     onSuccess: (dispute) => {
       client.setQueryData(
-        disputeQueryKey(user?.id, orderId),
+        ordersQueryKeys.dispute(user?.id, orderId),
         dispute
       );
 
@@ -143,7 +139,7 @@ export const useCancelRentalDisputeMutation = (
 
     onSuccess: (dispute) => {
       client.setQueryData(
-        disputeQueryKey(user?.id, orderId),
+        ordersQueryKeys.dispute(user?.id, orderId),
         dispute
       );
 

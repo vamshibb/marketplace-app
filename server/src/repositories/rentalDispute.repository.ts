@@ -239,6 +239,8 @@ export const openRentalDisputeAtomically = async ({
         return {
           kind: "opened" as const,
           dispute,
+          buyerId: order.buyerId,
+          sellerId: order.sellerId,
         };
       }, {
         isolationLevel:

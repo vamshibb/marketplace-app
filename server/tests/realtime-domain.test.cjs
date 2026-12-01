@@ -2,9 +2,19 @@ require('ts-node/register/transpile-only');
 const { test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { Module } = require('node:module');
-const { Prisma, PaymentStatus, PaymentPurpose, OrderStatus } = require('../src/generated/prisma');
+const {
+  Prisma, 
+  PaymentStatus, 
+  PaymentPurpose, 
+  OrderStatus, 
+  RentalDisputeStatus,
+  RentalDisputeResolution, } = require('../src/generated/prisma');
 const { StreamResponse } = require('./helpers/sse-response.cjs');
+const rentalDisputeService =
+  require('../src/services/rentalDispute.service.ts');
 
+const rentalDisputeRepository =
+  require('../src/repositories/rentalDispute.repository.ts');
 // Exercise real services/DTOs and the real publisher, replacing only persistence.
 // No application DB or credentials are loaded by this isolated suite.
 const prismaId = require.resolve('../src/prisma/client.ts');
@@ -254,6 +264,372 @@ test('rental transition success publishes after persistence, failed transitions 
   await assert.rejects(orderService.transitionRental('r-order', 'seller-1', 'start'), /Rental state changed concurrently/);
   assert.equal(clients['buyer-1'].events('order_changed').length, 1);
   assert.equal(clients['seller-1'].events('order_changed').length, 1);
+});
+
+test('fresh dispute claim publishes order_changed when deposit settlement fails', async t => {
+  const clients = connectUsers(t, [
+    'buyer-1',
+    'seller-1',
+    'outsider',
+  ]);
+
+  const order = {
+    id: 'r-dispute-failure',
+    buyerId: 'buyer-1',
+    sellerId: 'seller-1',
+    transactionType: 'RENT',
+    rentalDepositAmount: new Prisma.Decimal('50.00'),
+  };
+
+  const dispute = {
+    id: 'dispute-provider-failure',
+    orderId: order.id,
+    openedById: 'buyer-1',
+    reason: 'Return issue',
+    details: null,
+    status: RentalDisputeStatus.OPEN,
+    resolution: null,
+    resolvedAt: null,
+  };
+
+  const resolving = {
+    ...dispute,
+    status: RentalDisputeStatus.RESOLVING,
+    resolution: RentalDisputeResolution.CAPTURE_DEPOSIT,
+  };
+
+  t.mock.method(
+    rentalDisputeRepository,
+    'findRentalDisputeById',
+    async () => dispute
+  );
+
+  t.mock.method(
+    orderRepository,
+    'findOrderById',
+    async () => order
+  );
+
+  t.mock.method(
+    rentalDisputeRepository,
+    'claimRentalDisputeForResolution',
+    async () => resolving
+  );
+
+  t.mock.method(
+    paymentService,
+    'captureRentalDeposit',
+    async () => {
+      throw new Error('provider unavailable');
+    }
+  );
+
+  await assert.rejects(
+    rentalDisputeService.resolveRentalDispute(
+      dispute.id,
+      RentalDisputeResolution.CAPTURE_DEPOSIT,
+      {}
+    ),
+    /provider unavailable/
+  );
+
+  assert.deepEqual(
+    clients['buyer-1'].events('order_changed'),
+    [{ orderId: order.id }]
+  );
+
+  assert.deepEqual(
+    clients['seller-1'].events('order_changed'),
+    [{ orderId: order.id }]
+  );
+
+  assert.deepEqual(
+    clients.outsider.events('order_changed'),
+    []
+  );
+});
+
+test('opening a rental dispute publishes order_changed to both participants', async t => {
+  const clients = connectUsers(t, [
+    'buyer-1',
+    'seller-1',
+    'outsider',
+  ]);
+
+  const dispute = {
+    id: 'dispute-open',
+    orderId: 'r-dispute',
+    openedById: 'buyer-1',
+    reason: 'Returned damaged',
+    details: null,
+    status: RentalDisputeStatus.OPEN,
+    resolution: null,
+    resolvedAt: null,
+  };
+
+  t.mock.method(
+    rentalDisputeRepository,
+    'openRentalDisputeAtomically',
+    async () => ({
+      kind: 'opened',
+      dispute,
+      buyerId: 'buyer-1',
+      sellerId: 'seller-1',
+    })
+  );
+
+  const opened = await rentalDisputeService.openRentalDispute(
+    'r-dispute',
+    'buyer-1',
+    'Returned damaged'
+  );
+
+  assert.equal(opened.id, dispute.id);
+
+  assert.deepEqual(
+    clients['buyer-1'].events('order_changed'),
+    [{ orderId: 'r-dispute' }]
+  );
+
+  assert.deepEqual(
+    clients['seller-1'].events('order_changed'),
+    [{ orderId: 'r-dispute' }]
+  );
+
+  assert.deepEqual(
+    clients.outsider.events('order_changed'),
+    []
+  );
+});
+
+test('cancelling a rental dispute publishes order_changed to both participants', async t => {
+  const clients = connectUsers(t, [
+    'buyer-1',
+    'seller-1',
+    'outsider',
+  ]);
+
+  const order = {
+    id: 'r-dispute',
+    buyerId: 'buyer-1',
+    sellerId: 'seller-1',
+  };
+
+  const dispute = {
+    id: 'dispute-cancel',
+    orderId: order.id,
+    openedById: 'buyer-1',
+    reason: 'Return issue',
+    details: null,
+    status: RentalDisputeStatus.OPEN,
+    resolution: null,
+    resolvedAt: null,
+  };
+
+  const cancelled = {
+    ...dispute,
+    status: RentalDisputeStatus.CANCELLED,
+  };
+
+  t.mock.method(
+    rentalDisputeRepository,
+    'findRentalDisputeByOrderId',
+    async () => dispute
+  );
+
+  t.mock.method(
+    orderRepository,
+    'findOrderById',
+    async () => order
+  );
+
+  t.mock.method(
+    rentalDisputeRepository,
+    'cancelRentalDispute',
+    async () => cancelled
+  );
+
+  const result =
+    await rentalDisputeService.cancelRentalDispute(
+      order.id,
+      'buyer-1'
+    );
+
+  assert.equal(
+    result.status,
+    RentalDisputeStatus.CANCELLED
+  );
+
+  assert.deepEqual(
+    clients['buyer-1'].events('order_changed'),
+    [{ orderId: order.id }]
+  );
+
+  assert.deepEqual(
+    clients['seller-1'].events('order_changed'),
+    [{ orderId: order.id }]
+  );
+
+  assert.deepEqual(
+    clients.outsider.events('order_changed'),
+    []
+  );
+});
+
+test('failed rental dispute cancellation publishes no order_changed event', async t => {
+  const clients = connectUsers(t, [
+    'buyer-1',
+    'seller-1',
+    'outsider',
+  ]);
+
+  const order = {
+    id: 'r-dispute-cancel-conflict',
+    buyerId: 'buyer-1',
+    sellerId: 'seller-1',
+  };
+
+  const dispute = {
+    id: 'dispute-cancel-conflict',
+    orderId: order.id,
+    openedById: 'buyer-1',
+    reason: 'Return issue',
+    details: null,
+    status: RentalDisputeStatus.OPEN,
+    resolution: null,
+    resolvedAt: null,
+  };
+
+  t.mock.method(
+    rentalDisputeRepository,
+    'findRentalDisputeByOrderId',
+    async () => dispute
+  );
+
+  t.mock.method(
+    orderRepository,
+    'findOrderById',
+    async () => order
+  );
+
+  t.mock.method(
+    rentalDisputeRepository,
+    'cancelRentalDispute',
+    async () => null
+  );
+
+  await assert.rejects(
+    rentalDisputeService.cancelRentalDispute(
+      order.id,
+      'buyer-1'
+    ),
+    error => error.statusCode === 409
+  );
+
+  assert.deepEqual(
+    clients['buyer-1'].events('order_changed'),
+    []
+  );
+
+  assert.deepEqual(
+    clients['seller-1'].events('order_changed'),
+    []
+  );
+
+  assert.deepEqual(
+    clients.outsider.events('order_changed'),
+    []
+  );
+});
+
+test('resolving a rental dispute publishes order_changed to both participants', async t => {
+  const clients = connectUsers(t, [
+    'buyer-1',
+    'seller-1',
+    'outsider',
+  ]);
+
+  const order = {
+    id: 'r-dispute',
+    buyerId: 'buyer-1',
+    sellerId: 'seller-1',
+    transactionType: 'RENT',
+    rentalDepositAmount: null,
+  };
+
+  const dispute = {
+    id: 'dispute-resolve',
+    orderId: order.id,
+    openedById: 'buyer-1',
+    reason: 'Return issue',
+    details: null,
+    status: RentalDisputeStatus.OPEN,
+    resolution: null,
+    resolvedAt: null,
+  };
+
+  const resolving = {
+    ...dispute,
+    status: RentalDisputeStatus.RESOLVING,
+    resolution: RentalDisputeResolution.RELEASE_DEPOSIT,
+  };
+
+  const resolved = {
+    ...resolving,
+    status: RentalDisputeStatus.RESOLVED,
+    resolvedAt: new Date(),
+  };
+
+  t.mock.method(
+    rentalDisputeRepository,
+    'findRentalDisputeById',
+    async () => dispute
+  );
+
+  t.mock.method(
+    orderRepository,
+    'findOrderById',
+    async () => order
+  );
+
+  t.mock.method(
+    rentalDisputeRepository,
+    'claimRentalDisputeForResolution',
+    async () => resolving
+  );
+
+  t.mock.method(
+    rentalDisputeRepository,
+    'finalizeRentalDisputeResolution',
+    async () => resolved
+  );
+
+  const result =
+    await rentalDisputeService.resolveRentalDispute(
+      dispute.id,
+      RentalDisputeResolution.RELEASE_DEPOSIT,
+      {}
+    );
+
+  assert.equal(
+    result.status,
+    RentalDisputeStatus.RESOLVED
+  );
+
+  assert.deepEqual(
+    clients['buyer-1'].events('order_changed'),
+    [{ orderId: order.id }]
+  );
+
+  assert.deepEqual(
+    clients['seller-1'].events('order_changed'),
+    [{ orderId: order.id }]
+  );
+
+  assert.deepEqual(
+    clients.outsider.events('order_changed'),
+    []
+  );
 });
 
 test('successful payment status persistence publishes order_changed, failed persistence emits nothing', async t => {

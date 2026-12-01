@@ -26,6 +26,10 @@ const invalidateOrderCaches = async (
             queryKey: ordersQueryKeys.action(userId, orderId),
             refetchType: "active",
         }),
+        client.invalidateQueries({
+            queryKey: ordersQueryKeys.dispute(userId, orderId),
+            refetchType: "active",
+        }),
     ]);
 };
 

@@ -12,6 +12,7 @@ import {
     releaseRentalDeposit,
 } from "./payment.service";
 import type { PaymentProvider } from "./paymentProvider";
+import { publishOrderChanged } from "../utils/userRealtimePublisher";
 
 export const openRentalDispute = async (
     orderId: string,
@@ -36,6 +37,11 @@ export const openRentalDispute = async (
 
     switch (result.kind) {
         case "opened":
+            publishOrderChanged(
+                result.buyerId,
+                result.sellerId,
+                orderId
+            );
             return result.dispute;
 
         case "not-found":
@@ -87,7 +93,7 @@ export const resolveRentalDispute = async (
     resolution: RentalDisputeResolution,
     paymentProvider: PaymentProvider
 ) => {
-    const dispute =
+    let dispute =
         await rentalDisputeRepository.findRentalDisputeById(
             disputeId
         );
@@ -165,6 +171,8 @@ export const resolveRentalDispute = async (
         );
     }
 
+    let freshlyClaimed = false;
+
     if (dispute.status === RentalDisputeStatus.OPEN) {
         const claimed =
             await rentalDisputeRepository.claimRentalDisputeForResolution(
@@ -178,33 +186,58 @@ export const resolveRentalDispute = async (
                 409
             );
         }
+
+        dispute = claimed;
+        freshlyClaimed = true;
     }
 
-    // A payment error can follow provider success. Keep the claim for a same-outcome retry.
-    if (depositRequired) {
-        const settleDeposit = resolution === RentalDisputeResolution.RELEASE_DEPOSIT
-            ? releaseRentalDeposit
-            : captureRentalDeposit;
-        await settleDeposit(dispute.orderId, paymentProvider);
-    }
+    try {
+        if (depositRequired) {
+            const settleDeposit =
+                resolution === RentalDisputeResolution.RELEASE_DEPOSIT
+                    ? releaseRentalDeposit
+                    : captureRentalDeposit;
 
-    const resolved =
-        await rentalDisputeRepository
-            .finalizeRentalDisputeResolution(
+            await settleDeposit(
+                dispute.orderId,
+                paymentProvider
+            );
+        }
+
+        const resolved =
+            await rentalDisputeRepository.finalizeRentalDisputeResolution(
                 dispute.id,
                 resolution,
                 new Date()
             );
 
-    if (!resolved) {
-        throw new AppError(
-            "Rental dispute state changed while finalizing resolution.",
-            409
-        );
-    }
+        if (!resolved) {
+            throw new AppError(
+                "Rental dispute state changed while finalizing resolution.",
+                409
+            );
+        }
 
-    return resolved;
+        publishOrderChanged(
+            order.buyerId,
+            order.sellerId,
+            order.id
+        );
+
+        return resolved;
+    } catch (error) {
+        if (freshlyClaimed) {
+            publishOrderChanged(
+                order.buyerId,
+                order.sellerId,
+                order.id
+            );
+        }
+
+        throw error;
+    }
 };
+
 export const getRentalDisputeForOrder = async (
     orderId: string,
     userId: string
@@ -275,6 +308,12 @@ export const cancelRentalDispute = async (
         );
     }
 
+    const order = await orderRepository.findOrderById(dispute.orderId);
+
+    if (!order) {
+        throw new AppError("Order not found", 404);
+    }
+
     const cancelled =
         await rentalDisputeRepository.cancelRentalDispute(
             dispute.id,
@@ -287,6 +326,12 @@ export const cancelRentalDispute = async (
             409
         );
     }
+
+    publishOrderChanged(
+        order.buyerId,
+        order.sellerId,
+        order.id
+    );
 
     return cancelled;
 };
