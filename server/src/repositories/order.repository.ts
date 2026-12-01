@@ -63,7 +63,7 @@ const settleRentalReturnAtomically = async (
         if (dispute?.status === RentalDisputeStatus.RESOLVED) {
           const settlementMatches =
             (dispute.resolution === RentalDisputeResolution.RELEASE_DEPOSIT &&
-              deposit?.status === PaymentStatus.CANCELLED) ||
+              (!depositRequired || deposit?.status === PaymentStatus.CANCELLED)) ||
             (dispute.resolution === RentalDisputeResolution.CAPTURE_DEPOSIT &&
               deposit?.status === PaymentStatus.CAPTURED);
           if (order.returnSettlementStartedAt || !settlementMatches) {
