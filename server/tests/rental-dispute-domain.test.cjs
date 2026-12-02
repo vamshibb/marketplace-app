@@ -322,6 +322,23 @@ paymentServiceModule.exports = {
 };
 
 require.cache[paymentServiceId] = paymentServiceModule;
+
+const admin = { id: 'admin-1', email: 'admin@example.test' };
+const notifications = [];
+for (const [path, exports] of [
+  ['../src/repositories/auth.repository.ts', {
+    findUserById: async (id) => id === admin.id ? admin : null,
+  }],
+  ['../src/services/notification.service.ts', {
+    notifyRentalDispute: async (payload, action) => notifications.push({ payload, action }),
+  }],
+]) {
+  const id = require.resolve(path);
+  const stub = new Module(id);
+  stub.exports = exports;
+  require.cache[id] = stub;
+}
+
 const {
   openRentalDispute,
   resolveRentalDispute,
@@ -330,6 +347,7 @@ const {
 
 beforeEach(() => {
   orders.clear();
+  notifications.length = 0;
 
   existingDispute = null;
   createdDispute = null;
@@ -362,7 +380,15 @@ const createRentalOrder = ({
   buyerId,
   sellerId,
   rentalDepositAmount,
+  product: { id: 'product-1', title: 'Rental product' },
 });
+
+const assertResolvedNotifications = (order) => {
+  assert.deepEqual(notifications, [order.buyerId, order.sellerId].map((recipientId) => ({
+    action: 'resolved',
+    payload: { recipientId, sender: admin, product: order.product, orderId: order.id },
+  })));
+};
 
 test("deposit-free rental can resolve with RELEASE_DEPOSIT without a payment operation", async () => {
   const order = createRentalOrder({ rentalDepositAmount: null });
@@ -383,7 +409,8 @@ test("deposit-free rental can resolve with RELEASE_DEPOSIT without a payment ope
   const resolved = await resolveRentalDispute(
     disputeById.id,
     RentalDisputeResolution.RELEASE_DEPOSIT,
-    {}
+    {},
+    admin.id
   );
 
   assert.equal(resolved.status, RentalDisputeStatus.RESOLVED);
@@ -392,6 +419,26 @@ test("deposit-free rental can resolve with RELEASE_DEPOSIT without a payment ope
   assert.equal(releaseCalls, 0);
   assert.equal(claimCalls, 1);
   assert.equal(finalizeCalls, 1);
+  assertResolvedNotifications(order);
+});
+
+test('missing resolving admin returns 404 before claiming or notifying', async () => {
+  const order = createRentalOrder();
+  orders.set(order.id, order);
+  disputeById = {
+    id: 'dispute-missing-admin',
+    orderId: order.id,
+    status: RentalDisputeStatus.OPEN,
+    resolution: null,
+  };
+
+  await assert.rejects(
+    resolveRentalDispute(disputeById.id, RentalDisputeResolution.RELEASE_DEPOSIT, {}, 'missing'),
+    { statusCode: 404, message: 'Admin user not found' }
+  );
+  assert.equal(claimCalls, 0);
+  assert.equal(releaseCalls, 0);
+  assert.deepEqual(notifications, []);
 });
 
 test("deposit-free rental cannot resolve with CAPTURE_DEPOSIT", async () => {
@@ -421,6 +468,7 @@ test("deposit-free rental cannot resolve with CAPTURE_DEPOSIT", async () => {
   assert.equal(captureCalls, 0);
   assert.equal(releaseCalls, 0);
   assert.equal(finalizeCalls, 0);
+  assert.deepEqual(notifications.filter(({ action }) => action === 'resolved'), []);
 });
 
 test('opening a dispute for a missing order returns 404', async () => {
@@ -617,58 +665,6 @@ test('concurrent duplicate dispute creation returns clean 409', async () => {
   );
 });
 
-"RELEASE_DEPOSIT claims the dispute, releases the deposit, then resolves it",
-  async () => {
-    const order = createRentalOrder();
-    orders.set(order.id, order);
-
-    disputeById = {
-      id: "dispute-release",
-      orderId: order.id,
-      openedById: "buyer-1",
-      reason: "No damage",
-      details: null,
-      status: RentalDisputeStatus.OPEN,
-      resolution: null,
-      resolvedAt: null,
-    };
-
-    existingDispute = disputeById;
-    duringDeposit = () => {
-      assert.equal(disputeById.status, RentalDisputeStatus.RESOLVING);
-      assert.equal(disputeById.resolution, RentalDisputeResolution.RELEASE_DEPOSIT);
-    };
-
-    const result = await resolveRentalDispute(
-      disputeById.id,
-      RentalDisputeResolution.RELEASE_DEPOSIT,
-      {}
-    );
-
-    assert.equal(claimCalls, 1);
-    assert.equal(releaseCalls, 1);
-    assert.equal(captureCalls, 0);
-    assert.equal(finalizeCalls, 1);
-    assert.equal(reopenCalls, 0);
-
-    assert.equal(
-      result.status,
-      RentalDisputeStatus.RESOLVED
-    );
-
-    assert.equal(
-      result.resolution,
-      RentalDisputeResolution.RELEASE_DEPOSIT
-    );
-
-    assert.ok(result.resolvedAt);
-
-    assert.equal(
-      order.status,
-      OrderStatus.RETURN_PENDING
-    );
-  };
-
 test(
   "RELEASE_DEPOSIT claims the dispute, releases the deposit, then resolves it",
   async () => {
@@ -695,7 +691,8 @@ test(
     const result = await resolveRentalDispute(
       disputeById.id,
       RentalDisputeResolution.RELEASE_DEPOSIT,
-      {}
+      {},
+      admin.id
     );
 
     assert.equal(claimCalls, 1);
@@ -720,6 +717,7 @@ test(
       order.status,
       OrderStatus.RETURN_PENDING
     );
+    assertResolvedNotifications(order);
   }
 );
 
@@ -749,7 +747,8 @@ test(
     const result = await resolveRentalDispute(
       disputeById.id,
       RentalDisputeResolution.CAPTURE_DEPOSIT,
-      {}
+      {},
+      admin.id
     );
 
     assert.equal(claimCalls, 1);
@@ -767,6 +766,7 @@ test(
       result.resolution,
       RentalDisputeResolution.CAPTURE_DEPOSIT
     );
+    assertResolvedNotifications(order);
   }
 );
 
@@ -794,7 +794,8 @@ test(
       resolveRentalDispute(
         disputeById.id,
         RentalDisputeResolution.CAPTURE_DEPOSIT,
-        {}
+        {},
+        admin.id
       ),
       /Dispute finalization failed/
     );
@@ -808,6 +809,7 @@ test(
       disputeById.status,
       RentalDisputeStatus.RESOLVING
     );
+    assert.deepEqual(notifications.filter(({ action }) => action === 'resolved'), []);
   }
 );
 
@@ -846,6 +848,7 @@ test(
     assert.equal(releaseCalls, 0);
     assert.equal(captureCalls, 0);
     assert.equal(finalizeCalls, 0);
+    assert.deepEqual(notifications.filter(({ action }) => action === 'resolved'), []);
   }
 );
 
@@ -873,7 +876,8 @@ test(
       resolveRentalDispute(
         disputeById.id,
         RentalDisputeResolution.CAPTURE_DEPOSIT,
-        {}
+        {},
+        admin.id
       ),
       (error) =>
         error &&
@@ -884,6 +888,7 @@ test(
     assert.equal(captureCalls, 0);
     assert.equal(releaseCalls, 0);
     assert.equal(finalizeCalls, 0);
+    assert.deepEqual(notifications.filter(({ action }) => action === 'resolved'), []);
   }
 );
 
@@ -933,6 +938,7 @@ test(
     assert.equal(claimCalls, 0);
     assert.equal(releaseCalls, 0);
     assert.equal(captureCalls, 0);
+    assert.deepEqual(notifications.filter(({ action }) => action === 'resolved'), []);
   }
 );
 
@@ -970,7 +976,8 @@ test(
     const result = await resolveRentalDispute(
       disputeById.id,
       RentalDisputeResolution.RELEASE_DEPOSIT,
-      {}
+      {},
+      admin.id
     );
 
     assert.equal(claimCalls, 1);
@@ -986,6 +993,7 @@ test(
     // Service rejects cancellation while state is RESOLVING,
     // so the repository cancel mutation is never reached.
     assert.equal(cancelCalls, 0);
+    assertResolvedNotifications(order);
   }
 );
 
@@ -1056,7 +1064,8 @@ for (const [resolution, oppositeResolution, callsAfterFailure, callsAfterRetry] 
         resolveRentalDispute(
           disputeById.id,
           resolution,
-          {}
+          {},
+          admin.id
         ),
         /Deposit operation failed/
       );
@@ -1064,6 +1073,7 @@ for (const [resolution, oppositeResolution, callsAfterFailure, callsAfterRetry] 
       assert.equal(claimCalls, 1);
       assert.deepEqual([captureCalls, releaseCalls], callsAfterFailure);
       assert.equal(finalizeCalls, 0);
+      assert.deepEqual(notifications, []);
       assert.equal(reopenCalls, 0);
       assert.equal(disputeById.status, RentalDisputeStatus.RESOLVING);
       assert.equal(disputeById.resolution, resolution);
@@ -1075,14 +1085,16 @@ for (const [resolution, oppositeResolution, callsAfterFailure, callsAfterRetry] 
       );
       assert.deepEqual([captureCalls, releaseCalls], callsAfterFailure);
       assert.equal(finalizeCalls, 0);
+      assert.deepEqual(notifications, []);
 
-      const resolved = await resolveRentalDispute(disputeById.id, resolution, {});
+      const resolved = await resolveRentalDispute(disputeById.id, resolution, {}, admin.id);
       assert.equal(resolved.status, RentalDisputeStatus.RESOLVED);
       assert.equal(resolved.resolution, resolution);
       assert.equal(claimCalls, 1);
       assert.equal(finalizeCalls, 1);
       assert.equal(reopenCalls, 0);
       assert.deepEqual([captureCalls, releaseCalls], callsAfterRetry);
+      assertResolvedNotifications(order);
     }
   );
 }
@@ -1117,7 +1129,8 @@ test(
       resolveRentalDispute(
         disputeById.id,
         RentalDisputeResolution.CAPTURE_DEPOSIT,
-        {}
+        {},
+        admin.id
       ),
       (error) => error && error.statusCode === 409
     );
@@ -1127,6 +1140,7 @@ test(
     assert.equal(finalizeCalls, 1);
     assert.equal(reopenCalls, 0);
     assert.equal(disputeById.status, RentalDisputeStatus.RESOLVING);
+    assert.deepEqual(notifications.filter(({ action }) => action === 'resolved'), []);
   }
 );
 
@@ -1152,7 +1166,8 @@ test(
     const result = await resolveRentalDispute(
       disputeById.id,
       RentalDisputeResolution.CAPTURE_DEPOSIT,
-      {}
+      {},
+      admin.id
     );
 
     assert.equal(claimCalls, 0);
@@ -1161,6 +1176,7 @@ test(
     assert.equal(finalizeCalls, 1);
     assert.equal(reopenCalls, 0);
     assert.equal(result.status, RentalDisputeStatus.RESOLVED);
+    assertResolvedNotifications(order);
   }
 );
 
@@ -1186,7 +1202,8 @@ test(
     const result = await resolveRentalDispute(
       disputeById.id,
       RentalDisputeResolution.RELEASE_DEPOSIT,
-      {}
+      {},
+      admin.id
     );
 
     assert.equal(claimCalls, 0);
@@ -1195,6 +1212,7 @@ test(
     assert.equal(finalizeCalls, 1);
     assert.equal(reopenCalls, 0);
     assert.equal(result.status, RentalDisputeStatus.RESOLVED);
+    assertResolvedNotifications(order);
   }
 );
 
@@ -1229,6 +1247,7 @@ test(
     assert.equal(claimCalls, 0);
     assert.equal(captureCalls, 0);
     assert.equal(releaseCalls, 0);
+    assert.deepEqual(notifications.filter(({ action }) => action === 'resolved'), []);
   }
 );
 
@@ -1263,6 +1282,7 @@ test(
     assert.equal(claimCalls, 0);
     assert.equal(captureCalls, 0);
     assert.equal(releaseCalls, 0);
+    assert.deepEqual(notifications.filter(({ action }) => action === 'resolved'), []);
   }
 );
 
@@ -1290,7 +1310,8 @@ test(
       resolveRentalDispute(
         disputeById.id,
         RentalDisputeResolution.CAPTURE_DEPOSIT,
-        {}
+        {},
+        admin.id
       ),
       /Resume capture failed/
     );
@@ -1300,5 +1321,6 @@ test(
     assert.equal(finalizeCalls, 0);
     assert.equal(reopenCalls, 0);
     assert.equal(disputeById.status, RentalDisputeStatus.RESOLVING);
+    assert.deepEqual(notifications.filter(({ action }) => action === 'resolved'), []);
   }
 );

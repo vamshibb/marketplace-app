@@ -107,7 +107,8 @@ export const resolveDispute = async (
         const dispute = await rentalDisputeService.resolveRentalDispute(
             disputeId,
             resolution,
-            getConfiguredPaymentProvider()
+            getConfiguredPaymentProvider(),
+            req.user!.id
         );
 
         return res.status(200).json(successResponse(dispute));

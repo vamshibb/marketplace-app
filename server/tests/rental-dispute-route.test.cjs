@@ -98,7 +98,7 @@ for (const resolution of Object.values(RentalDisputeResolution)) {
     const body = await response.json();
     assert.equal(body.success, true);
     assert.deepEqual(body.data, { id: 'dispute-1', resolution });
-    assert.deepEqual(calls, [['dispute-1', resolution, provider]]);
+    assert.deepEqual(calls, [['dispute-1', resolution, provider, 'admin']]);
   });
 }
 

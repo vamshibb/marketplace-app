@@ -10,11 +10,12 @@ const {
   RentalDisputeStatus,
   RentalDisputeResolution, } = require('../src/generated/prisma');
 const { StreamResponse } = require('./helpers/sse-response.cjs');
-const rentalDisputeService =
-  require('../src/services/rentalDispute.service.ts');
-
-const rentalDisputeRepository =
-  require('../src/repositories/rentalDispute.repository.ts');
+const admin = {
+  id: 'admin-1',
+  email: 'admin@example.com',
+  displayName: 'Admin',
+  role: 'ADMIN',
+};
 // Exercise real services/DTOs and the real publisher, replacing only persistence.
 // No application DB or credentials are loaded by this isolated suite.
 const prismaId = require.resolve('../src/prisma/client.ts');
@@ -32,6 +33,8 @@ const orderService = require('../src/services/order.service.ts');
 const paymentService = require('../src/services/payment.service.ts');
 const orderRepository = require('../src/repositories/order.repository.ts');
 const authRepository = require('../src/repositories/auth.repository.ts');
+const rentalDisputeService = require('../src/services/rentalDispute.service.ts');
+const rentalDisputeRepository = require('../src/repositories/rentalDispute.repository.ts');
 const paymentRepository = require('../src/repositories/payment.repository.ts');
 const { userRealtimePublisher } = require('../src/utils/userRealtimePublisher.ts');
 
@@ -324,11 +327,18 @@ test('fresh dispute claim publishes order_changed when deposit settlement fails'
     }
   );
 
+  t.mock.method(
+    authRepository,
+    'findUserById',
+    async () => admin
+  );
+
   await assert.rejects(
     rentalDisputeService.resolveRentalDispute(
       dispute.id,
       RentalDisputeResolution.CAPTURE_DEPOSIT,
-      {}
+      {},
+      admin.id
     ),
     /provider unavailable/
   );
@@ -350,6 +360,7 @@ test('fresh dispute claim publishes order_changed when deposit settlement fails'
 });
 
 test('opening a rental dispute publishes order_changed to both participants', async t => {
+  t.mock.method(notificationService, 'notifyRentalDispute', async () => {});
   const clients = connectUsers(t, [
     'buyer-1',
     'seller-1',
@@ -448,6 +459,8 @@ test('cancelling a rental dispute publishes order_changed to both participants',
     'cancelRentalDispute',
     async () => cancelled
   );
+
+  t.mock.method(notificationService, 'notifyRentalDispute', async () => {});
 
   const result =
     await rentalDisputeService.cancelRentalDispute(
@@ -604,11 +617,15 @@ test('resolving a rental dispute publishes order_changed to both participants', 
     async () => resolved
   );
 
+  t.mock.method(authRepository, 'findUserById', async () => admin);
+  t.mock.method(notificationService, 'notifyRentalDispute', async () => {});
+
   const result =
     await rentalDisputeService.resolveRentalDispute(
       dispute.id,
       RentalDisputeResolution.RELEASE_DEPOSIT,
-      {}
+      {},
+      admin.id
     );
 
   assert.equal(

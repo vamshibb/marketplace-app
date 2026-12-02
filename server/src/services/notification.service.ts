@@ -373,3 +373,33 @@ export const notifyRentalTransition = async (
   });
 };
 
+export const notifyRentalDispute = async (
+  payload: OrderNotificationPayload,
+  action: "opened" | "cancelled" | "resolved",
+): Promise<void> => {
+  if (shouldSkipNotification(payload.sender.id, payload.recipientId)) return;
+
+  const titles = {
+    opened: "Rental Dispute Opened",
+    cancelled: "Rental Dispute Cancelled",
+    resolved: "Rental Dispute Resolved",
+  };
+
+  const descriptions = {
+    opened: "opened a rental dispute",
+    cancelled: "cancelled the rental dispute",
+    resolved: "resolved the rental dispute",
+  };
+
+  await safeCreateNotification({
+    recipientId: payload.recipientId,
+    senderId: payload.sender.id,
+    type: NotificationType.ORDER,
+    title: titles[action],
+    body: `${payload.sender.email} ${descriptions[action]} for ${payload.product.title}`,
+    metadata: {
+      orderId: payload.orderId,
+      productId: payload.product.id,
+    },
+  });
+};

@@ -6,6 +6,7 @@ import {
 } from "../generated/prisma";
 import { prisma } from "../prisma/client";
 import { normalizeTransactionConflict } from "../utils/transactionConflict";
+import { userSummarySelect } from "./user.select";
 
 export const rentalDisputeSelect = {
   id: true,
@@ -185,9 +186,21 @@ export const openRentalDisputeAtomically = async ({
             transactionType: true,
             status: true,
             returnSettlementStartedAt: true,
+
+            buyer: {
+              select: userSummarySelect,
+            },
+            seller: {
+              select: userSummarySelect,
+            },
+            product: {
+              select: {
+                id: true,
+                title: true,
+              },
+            },
           },
         });
-
         if (!order) {
           return { kind: "not-found" as const };
         }
@@ -241,6 +254,9 @@ export const openRentalDisputeAtomically = async ({
           dispute,
           buyerId: order.buyerId,
           sellerId: order.sellerId,
+          buyer: order.buyer,
+          seller: order.seller,
+          product: order.product,
         };
       }, {
         isolationLevel:
