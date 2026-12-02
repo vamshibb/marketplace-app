@@ -8,7 +8,7 @@ export type RentalDispute = {
   openedById: string;
   reason: string;
   details: string | null;
-  status: "OPEN" | "RESOLVED" | "CANCELLED";
+  status: "OPEN" | "RESOLVING" | "RESOLVED" | "CANCELLED";
   resolution: "RELEASE_DEPOSIT" | "CAPTURE_DEPOSIT" | null;
   resolvedAt: string | null;
   createdAt: string;

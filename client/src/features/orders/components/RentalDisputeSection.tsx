@@ -19,10 +19,13 @@ export const RentalDisputeSection = ({
 
   const { data: user } = useCurrentUserQuery();
 
+  const isRental = order.transactionType === "RENT";
+  const canOpenDispute =
+    isRental && order.status === "RETURN_PENDING";
+
   const disputeQuery = useRentalDisputeQuery(
     order.id,
-    order.transactionType === "RENT" &&
-      order.status === "RETURN_PENDING"
+    isRental
   );
 
   const openDispute =
@@ -31,10 +34,7 @@ export const RentalDisputeSection = ({
   const cancelDispute =
     useCancelRentalDisputeMutation(order.id);
 
-  if (
-    order.transactionType !== "RENT" ||
-    order.status !== "RETURN_PENDING"
-  ) {
+  if (!isRental) {
     return null;
   }
 
@@ -134,6 +134,10 @@ export const RentalDisputeSection = ({
         )}
       </div>
     );
+  }
+
+  if (!canOpenDispute) {
+    return null;
   }
 
   if (!showForm) {

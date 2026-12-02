@@ -34,8 +34,9 @@ export const OrderActions = ({
     shouldCheckDispute
   );
 
-  const hasOpenDispute =
-    disputeQuery.data?.status === "OPEN";
+  const blocksReturnConfirmation =
+    disputeQuery.data?.status === "OPEN" ||
+    disputeQuery.data?.status === "RESOLVING";
 
   const paymentReady =
     order.paymentStatus === "AUTHORIZED" ||
@@ -86,7 +87,7 @@ export const OrderActions = ({
       order.status === "RETURN_PENDING" &&
       !disputeQuery.isLoading &&
       !disputeQuery.isError &&
-      !hasOpenDispute
+      !blocksReturnConfirmation
     ) {
       actions.push("confirm-return");
     }
