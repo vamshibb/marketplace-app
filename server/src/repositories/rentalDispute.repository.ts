@@ -21,6 +21,56 @@ export const rentalDisputeSelect = {
   updatedAt: true,
 } satisfies Prisma.RentalDisputeSelect;
 
+export const adminRentalDisputeSelect = {
+  ...rentalDisputeSelect,
+
+  openedBy: {
+    select: userSummarySelect,
+  },
+
+  order: {
+    select: {
+      id: true,
+      buyerId: true,
+      sellerId: true,
+      status: true,
+      transactionType: true,
+      rentalDepositAmount: true,
+
+      buyer: {
+        select: userSummarySelect,
+      },
+
+      seller: {
+        select: userSummarySelect,
+      },
+
+      product: {
+        select: {
+          id: true,
+          title: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.RentalDisputeSelect;
+
+export const findActiveRentalDisputesForAdmin = () => {
+  return prisma.rentalDispute.findMany({
+    where: {
+      status: {
+        in: [
+          RentalDisputeStatus.OPEN,
+          RentalDisputeStatus.RESOLVING,
+        ],
+      },
+    },
+    orderBy: {
+      createdAt: "asc",
+    },
+    select: adminRentalDisputeSelect,
+  });
+};
 
 export const createRentalDispute = (
   data: Prisma.RentalDisputeUncheckedCreateInput

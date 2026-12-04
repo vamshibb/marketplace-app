@@ -6,6 +6,13 @@ import { authMiddleware } from "../middleware/authMiddleware";
 
 const router = Router();
 
+router.get(
+  "/rental-disputes",
+  authMiddleware,
+  adminMiddleware,
+  rentalDisputeController.listActiveDisputes
+);
+
 router.post(
     "/rental-disputes/:disputeId/resolve",
     authMiddleware,

@@ -320,3 +320,7 @@ export const cancelRentalDispute = async (orderId: string, userId: string) => {
 
   return cancelled;
 };
+
+export const getActiveRentalDisputesForAdmin = async () => {
+  return rentalDisputeRepository.findActiveRentalDisputesForAdmin();
+};

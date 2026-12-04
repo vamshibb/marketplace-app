@@ -116,3 +116,18 @@ export const resolveDispute = async (
         next(error);
     }
 };
+
+export const listActiveDisputes = async (
+  _req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const disputes =
+      await rentalDisputeService.getActiveRentalDisputesForAdmin();
+
+    return res.status(200).json(successResponse(disputes));
+  } catch (error) {
+    next(error);
+  }
+};

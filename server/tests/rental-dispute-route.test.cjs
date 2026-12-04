@@ -11,6 +11,11 @@ const { RentalDisputeResolution, UserRole } = require('../src/generated/prisma')
 const secret = 'rental-dispute-route-test-secret';
 const provider = {};
 const calls = [];
+const listCalls = [];
+const activeDisputes = [
+  { id: 'dispute-1', status: 'OPEN' },
+  { id: 'dispute-2', status: 'RESOLVING' },
+];
 const users = new Map([
   ['buyer', { role: UserRole.USER }],
   ['seller', { role: UserRole.USER }],
@@ -33,6 +38,10 @@ stubModule('../src/services/paymentProvider.ts', {
   getConfiguredPaymentProvider: () => provider,
 });
 stubModule('../src/services/rentalDispute.service.ts', {
+  getActiveRentalDisputesForAdmin: async (...args) => {
+    listCalls.push(args);
+    return activeDisputes;
+  },
   resolveRentalDispute: async (...args) => {
     calls.push(args);
     return { id: args[0], resolution: args[1] };
@@ -46,11 +55,13 @@ app.use(require('../src/middleware/errorMiddleware.ts').errorMiddleware);
 
 let server;
 let url;
+let listUrl;
 
 before(async () => {
   server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   url = `http://127.0.0.1:${server.address().port}/api/rental-disputes/dispute-1/resolve`;
+  listUrl = `http://127.0.0.1:${server.address().port}/api/rental-disputes`;
 });
 
 after(async () => {
@@ -59,7 +70,13 @@ after(async () => {
 
 beforeEach(() => {
   calls.length = 0;
+  listCalls.length = 0;
 });
+
+function listDisputes(token) {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  return fetch(listUrl, { method: 'GET', headers });
+}
 
 function resolveDispute(claims, body) {
   const headers = { 'Content-Type': 'application/json' };
@@ -109,4 +126,31 @@ test('invalid and missing resolutions return 400 without calling the service', a
     await response.json();
   }
   assert.deepEqual(calls, []);
+});
+
+test('the admin queue rejects unauthenticated requests and deleted users', async () => {
+  for (const token of [undefined, jwt.sign({ userId: 'deleted' }, secret)]) {
+    const response = await listDisputes(token);
+    assert.equal(response.status, 401);
+    await response.json();
+  }
+  assert.deepEqual(listCalls, []);
+});
+
+test('the admin queue rejects authenticated non-admin users', async () => {
+  for (const userId of ['buyer', 'seller']) {
+    const response = await listDisputes(jwt.sign({ userId }, secret));
+    assert.equal(response.status, 403);
+    await response.json();
+  }
+  assert.deepEqual(listCalls, []);
+});
+
+test('an administrator can list active disputes', async () => {
+  const response = await listDisputes(jwt.sign({ userId: 'admin' }, secret));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.deepEqual(body.data, activeDisputes);
+  assert.deepEqual(listCalls, [[]]);
 });
