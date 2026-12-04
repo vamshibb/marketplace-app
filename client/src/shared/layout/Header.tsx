@@ -43,6 +43,14 @@ export const Header = () => {
                 </NavLink>
                 <NavLink to="/messages" className={navLinkClassName}>Messages</NavLink>
                 <NavLink to="/orders" className={navLinkClassName}>Orders</NavLink>
+                {currentUser?.role === "ADMIN" && (
+                  <NavLink
+                    to="/admin/rental-disputes"
+                    className={navLinkClassName}
+                  >
+                    Disputes
+                  </NavLink>
+                )}
               </>
             )}
           </nav>

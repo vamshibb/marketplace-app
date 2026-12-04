@@ -5,7 +5,7 @@ import { AppLayout } from "../layouts/AppLayout";
 import { AuthLayout } from "../layouts/AuthLayout";
 import { GuestRoute } from "./GuestRoute";
 import { ProtectedRoute } from "./ProtectedRoute";
-
+import { AdminRoute } from "./AdminRoute";
 import {
   LoginPage,
   RegisterPage,
@@ -21,6 +21,7 @@ import {
   MessagesPage,
   OrdersPage,
   MyReputationPage,
+  AdminRentalDisputesPage,
 } from "./lazyPages";
 
 export const router = createBrowserRouter([
@@ -95,6 +96,19 @@ export const router = createBrowserRouter([
           {
             path: "/products/:id/edit",
             element: <Suspense fallback={<p>Loading...</p>}><EditProductPage /></Suspense>,
+          },
+          {
+            element: <AdminRoute />,
+            children: [
+              {
+                path: "/admin/rental-disputes",
+                element: (
+                  <Suspense fallback={<p>Loading...</p>}>
+                    <AdminRentalDisputesPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
         ],
       },

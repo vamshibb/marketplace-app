@@ -2,6 +2,10 @@ import { api } from "../../../shared/api/axios";
 import type { ApiResponse } from "../../../shared/types/api";
 import type { OrderRequestValues } from "../schemas/orderRequestSchema";
 
+export type RentalDisputeResolution =
+  | "RELEASE_DEPOSIT"
+  | "CAPTURE_DEPOSIT";
+
 export type RentalDispute = {
   id: string;
   orderId: string;
@@ -9,10 +13,35 @@ export type RentalDispute = {
   reason: string;
   details: string | null;
   status: "OPEN" | "RESOLVING" | "RESOLVED" | "CANCELLED";
-  resolution: "RELEASE_DEPOSIT" | "CAPTURE_DEPOSIT" | null;
+  resolution: RentalDisputeResolution | null;
   resolvedAt: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+type RentalDisputeUser = {
+  id: string;
+  email: string;
+  displayName: string | null;
+  role: "USER" | "ADMIN";
+};
+
+export type AdminRentalDispute = RentalDispute & {
+  openedBy: RentalDisputeUser;
+  order: {
+    id: string;
+    buyerId: string;
+    sellerId: string;
+    status: string;
+    transactionType: "RENT" | "SALE";
+    rentalDepositAmount: string | null;
+    buyer: RentalDisputeUser;
+    seller: RentalDisputeUser;
+    product: {
+      id: string;
+      title: string;
+    };
+  };
 };
 
 export const createOrder = async (productId: string, { quantity, notes, requestedFrom, requestedTo }: OrderRequestValues): Promise<Order> => {
@@ -113,6 +142,29 @@ export const cancelRentalDispute = async (
 ): Promise<RentalDispute> => {
   const response = await api.patch<ApiResponse<RentalDispute>>(
     `/orders/${encodeURIComponent(orderId)}/dispute/cancel`
+  );
+
+  return response.data.data;
+};
+
+export const getActiveRentalDisputes = async (
+  signal?: AbortSignal
+): Promise<AdminRentalDispute[]> => {
+  const response = await api.get<ApiResponse<AdminRentalDispute[]>>(
+    "/rental-disputes",
+    { signal }
+  );
+
+  return response.data.data;
+};
+
+export const resolveRentalDispute = async (
+  disputeId: string,
+  resolution: RentalDisputeResolution
+): Promise<RentalDispute> => {
+  const response = await api.post<ApiResponse<RentalDispute>>(
+    `/rental-disputes/${encodeURIComponent(disputeId)}/resolve`,
+    { resolution }
   );
 
   return response.data.data;

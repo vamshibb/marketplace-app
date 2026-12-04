@@ -29,6 +29,14 @@ export const OrderRequestModal = ({ product, onClose }: { product: OrderRequestP
   const days = isRental ? rentalDuration(from, to) : 1;
   const total = Number.isInteger(quantity) && quantity > 0 && days !== null
     ? Math.round(product.price * 100) * quantity * days / 100 : null;
+  const deposit =
+    isRental &&
+      Number.isInteger(quantity) &&
+      quantity > 0 &&
+      product.rentalDepositUnitAmount != null &&
+      product.rentalDepositUnitAmount > 0
+      ? Math.round(product.rentalDepositUnitAmount * 100) * quantity / 100
+      : null;
   const money = (value: number) => "$" + value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -85,8 +93,22 @@ export const OrderRequestModal = ({ product, onClose }: { product: OrderRequestP
         <div><dt className="text-slate-500">Duration</dt><dd>{days === null ? "Choose dates" : `${days} ${days === 1 ? "day" : "days"}`}</dd></div>
         <div><dt className="text-slate-500">Quantity</dt><dd>{Number.isInteger(quantity) && quantity > 0 ? quantity : "Enter quantity"}</dd></div>
         <div><dt className="text-slate-500">Price per day</dt><dd>{money(product.price)}</dd></div>
+        {product.rentalDepositUnitAmount != null &&
+          product.rentalDepositUnitAmount > 0 && (
+            <>
+              <div>
+                <dt className="text-slate-500">Deposit per unit</dt>
+                <dd>{money(product.rentalDepositUnitAmount)}</dd>
+              </div>
+
+              <div>
+                <dt className="text-slate-500">Security deposit</dt>
+                <dd>{deposit === null ? "—" : money(deposit)}</dd>
+              </div>
+            </>
+          )}
       </dl>}
-      <p aria-live="polite" className="flex justify-between border-t border-slate-200 pt-3 font-semibold"><span>{isRental ? "Estimated total" : "Total"}</span><span className="text-blue-600">{total === null ? "—" : money(total)}</span></p>
+      <p aria-live="polite" className="flex justify-between border-t border-slate-200 pt-3 font-semibold"><span>{isRental ? "Estimated rent total" : "Total"}</span><span className="text-blue-600">{total === null ? "—" : money(total)}</span></p>
       {mutation.isError && <p role="alert" className="text-sm text-red-600">Unable to send your request. Your entries have been kept.</p>}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" disabled={mutation.isPending} onClick={onClose}>Cancel</Button>

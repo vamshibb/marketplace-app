@@ -1,4 +1,5 @@
 import { lazy } from "react";
+
 export const OrdersPage = lazy(() => import("../../features/orders").then((module) => ({ default: module.OrdersPage })));
 
 export const LoginPage = lazy(() => import("../../features/auth/pages/LoginPage").then((module) => ({ default: module.LoginPage })));
@@ -16,3 +17,10 @@ export const MessagesPage = lazy(() => import("../../features/messaging/pages/Me
 export const MyReputationPage = lazy(() => import("../../features/reviews/pages/MyReputationPage").then(module => ({ default: module.MyReputationPage })));
 
 export const ManageAvailabilityPage = lazy(() => import("../../features/products/pages/ManageAvailabilityPage").then(module => ({ default: module.ManageAvailabilityPage })));
+export const AdminRentalDisputesPage = lazy(() =>
+    import("../../features/orders/pages/AdminRentalDisputesPage").then(
+        (module) => ({
+            default: module.AdminRentalDisputesPage,
+        }),
+    ),
+);

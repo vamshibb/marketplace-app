@@ -139,6 +139,15 @@ export const ProductDetailPage = () => {
             <dl className="space-y-2 border-t border-slate-200 pt-3 text-sm">
               {product.listingType === "RENT" && <>
                 <div className="flex justify-between gap-2"><dt className="text-slate-500">Quantity available</dt><dd className="text-slate-700">{product.quantityAvailable}</dd></div>
+                {product.rentalDepositUnitAmount != null &&
+                  product.rentalDepositUnitAmount > 0 && (
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-slate-500">Security deposit</dt>
+                      <dd className="text-slate-700">
+                        ${product.rentalDepositUnitAmount.toLocaleString()} / unit
+                      </dd>
+                    </div>
+                  )}
                 {product.minRentalDays != null && <div className="flex justify-between gap-2"><dt className="text-slate-500">Minimum rental days</dt><dd className="text-slate-700">{product.minRentalDays}</dd></div>}
                 {product.maxRentalDays != null && <div className="flex justify-between gap-2"><dt className="text-slate-500">Maximum rental days</dt><dd className="text-slate-700">{product.maxRentalDays}</dd></div>}
               </>}

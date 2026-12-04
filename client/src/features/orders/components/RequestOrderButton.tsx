@@ -11,6 +11,7 @@ export interface OrderRequestProduct {
   quantityAvailable: number;
   minRentalDays?: number | null;
   maxRentalDays?: number | null;
+  rentalDepositUnitAmount?: number | null;
 }
 export const RequestOrderButton = ({ product }: { product: OrderRequestProduct }) => {
   const authenticate = useAuthenticationGuard();
