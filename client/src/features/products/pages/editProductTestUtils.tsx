@@ -9,7 +9,7 @@ import { createTestQueryClient, queryWrapper } from "../../../test/queryClient";
 import type { ProductDetail } from "../types";
 import { EditProductPage } from "./EditProductPage";
 
-export const owner = { id: "owner", email: "owner@example.test", displayName: "Owner" };
+export const owner = { id: "owner", email: "owner@example.test", displayName: "Owner" , role: "USER" as const};
 export const product: ProductDetail = {
   id: "camera", title: "Camera", description: "A camera in good condition", price: 20,
   sellerId: owner.id, seller: owner, categoryId: "electronics",
