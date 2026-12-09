@@ -259,10 +259,6 @@ export const getRentalDisputeForOrder = async (
   const dispute =
     await rentalDisputeRepository.findRentalDisputeByOrderId(orderId);
 
-  if (!dispute) {
-    throw new AppError("Rental dispute not found.", 404);
-  }
-
   return dispute;
 };
 

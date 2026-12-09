@@ -28,20 +28,8 @@ export const useRentalDisputeQuery = (
   return useQuery({
     queryKey: ordersQueryKeys.dispute(user?.id, orderId),
 
-    queryFn: async (): Promise<RentalDispute | null> => {
-      try {
-        return await getRentalDispute(orderId);
-      } catch (error) {
-        if (
-          isAxiosError(error) &&
-          error.response?.status === 404
-        ) {
-          return null;
-        }
-
-        throw error;
-      }
-    },
+    queryFn: (): Promise<RentalDispute | null> =>
+      getRentalDispute(orderId),
 
     enabled: enabled && Boolean(user && token),
     retry: false,

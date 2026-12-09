@@ -128,8 +128,8 @@ export const openRentalDispute = async (
 export const getRentalDispute = async (
   orderId: string,
   signal?: AbortSignal
-): Promise<RentalDispute> => {
-  const response = await api.get<ApiResponse<RentalDispute>>(
+): Promise<RentalDispute | null> => {
+  const response = await api.get<ApiResponse<RentalDispute | null>>(
     `/orders/${encodeURIComponent(orderId)}/dispute`,
     { signal }
   );
