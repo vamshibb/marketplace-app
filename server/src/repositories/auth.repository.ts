@@ -1,5 +1,5 @@
 import { userSummarySelect } from "./user.select";
-import { Prisma } from "../generated/prisma";
+import { Prisma, UserRole} from "../generated/prisma";
 import { prisma } from "../prisma/client";
 
 export const findUserByEmail = (
@@ -24,5 +24,16 @@ export const createUser = (
 ) => {
   return prisma.user.create({
     data,
+  });
+};
+
+export const findAdminUserIds = () => {
+  return prisma.user.findMany({
+    where: {
+      role: UserRole.ADMIN,
+    },
+    select: {
+      id: true,
+    },
   });
 };

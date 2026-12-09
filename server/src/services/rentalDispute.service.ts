@@ -9,9 +9,21 @@ import * as orderRepository from "../repositories/order.repository";
 import * as rentalDisputeRepository from "../repositories/rentalDispute.repository";
 import { captureRentalDeposit, releaseRentalDeposit } from "./payment.service";
 import type { PaymentProvider } from "./paymentProvider";
-import { publishOrderChanged } from "../utils/userRealtimePublisher";
+import { publishAdminRentalDisputesChanged, publishOrderChanged } from "../utils/userRealtimePublisher";
 import * as notificationService from "./notification.service";
 import * as authRepository from "../repositories/auth.repository";
+
+const notifyAdminDisputeQueueChanged = async (): Promise<void> => {
+  try {
+    const admins = await authRepository.findAdminUserIds();
+
+    publishAdminRentalDisputesChanged(
+      admins.map((admin) => admin.id)
+    );
+  } catch {
+    // Realtime invalidation must never fail a successful dispute mutation.
+  }
+};
 
 export const openRentalDispute = async (
   orderId: string,
@@ -33,6 +45,7 @@ export const openRentalDispute = async (
   switch (result.kind) {
     case "opened": {
       publishOrderChanged(result.buyerId, result.sellerId, orderId);
+      void notifyAdminDisputeQueueChanged();
 
       const sender = result.buyerId === userId ? result.buyer : result.seller;
 
@@ -203,6 +216,7 @@ export const resolveRentalDispute = async (
     }
 
     publishOrderChanged(order.buyerId, order.sellerId, order.id);
+    void notifyAdminDisputeQueueChanged();
 
     await Promise.all([
       notificationService.notifyRentalDispute(
@@ -229,6 +243,7 @@ export const resolveRentalDispute = async (
   } catch (error) {
     if (freshlyClaimed) {
       publishOrderChanged(order.buyerId, order.sellerId, order.id);
+      void notifyAdminDisputeQueueChanged();
     }
 
     throw error;
@@ -300,6 +315,7 @@ export const cancelRentalDispute = async (orderId: string, userId: string) => {
   }
 
   publishOrderChanged(order.buyerId, order.sellerId, order.id);
+  void notifyAdminDisputeQueueChanged();
   const sender = order.buyerId === userId ? order.buyer : order.seller;
 
   const recipientId = order.buyerId === userId ? order.sellerId : order.buyerId;

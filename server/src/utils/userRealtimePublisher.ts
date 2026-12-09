@@ -6,11 +6,11 @@ export type UserRealtimeEvent =
   | { type: "notification_created"; data: { notificationId: string } }
   | {
     type: "notification_read_changed"; data:
-      | { scope: "notification"; notificationId: string }
-      | { scope: "conversation"; conversationId: string }
-      | { scope: "all" }
+    | { scope: "notification"; notificationId: string }
+    | { scope: "conversation"; conversationId: string }
+    | { scope: "all" }
   }
-  | { type: "order_changed"; data: { orderId: string } };
+  | { type: "order_changed"; data: { orderId: string } } | { type: "admin_rental_disputes_changed"; data: {} };
 
 export const createUserRealtimePublisher = (heartbeatMs = 25_000) => {
   const publisher = createScopedSsePublisher({
@@ -50,6 +50,25 @@ export const publishOrderChanged = (
     publishUserEvent(userId, {
       type: "order_changed",
       data: { orderId },
+    });
+  }
+};
+
+export const publishAdminRentalDisputesChanged = (
+  adminUserIds: string[]
+): void => {
+  const userIds = Array.from(
+    new Set(
+      adminUserIds.filter(
+        (userId) => Boolean(userId && userId.trim())
+      )
+    )
+  );
+
+  for (const userId of userIds) {
+    publishUserEvent(userId, {
+      type: "admin_rental_disputes_changed",
+      data: {},
     });
   }
 };
