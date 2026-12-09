@@ -1,6 +1,6 @@
 import type { UserSummary } from "../auth";
 
-export type OrderStatus = "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "COMPLETED" | "ACTIVE" | "RETURN_PENDING";
+export type OrderStatus = "PENDING" | "ACCEPTED" | "CANCELLING" | "REJECTED" | "CANCELLED" | "COMPLETED" | "ACTIVE" | "RETURN_PENDING";
 export type PaymentStatus =
   | "PENDING"
   | "PROCESSING"

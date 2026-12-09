@@ -64,6 +64,10 @@ export const OrderActions = ({
 
   const actions: OrderAction[] = [];
 
+  if (isRental && (order.status === "ACCEPTED" || order.status === "CANCELLING")) {
+    actions.push("cancel");
+  }
+
   if (order.status === "PENDING") {
     actions.push(
       ...(role === "buyer"
@@ -149,7 +153,9 @@ export const OrderActions = ({
               {mutation.isPending &&
               mutation.variables === action
                 ? "Updating..."
-                : labels[action]}
+                : action === "cancel" && order.status === "CANCELLING"
+                  ? "Retry cancellation"
+                  : labels[action]}
             </Button>
           );
         })}
