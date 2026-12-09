@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import toast from "react-hot-toast";
+import { useEffect } from "react";
 
 import {
   getActiveRentalDisputes,
@@ -13,8 +14,31 @@ import {
   type RentalDisputeResolution,
 } from "../api/orderApi";
 import { ordersQueryKeys } from "../queryKeys";
+import { subscribeToRealtimeEvents } from "../../../shared/realtime/realtimeEvents";
 
 export const useAdminRentalDisputesQuery = () => {
+  const client = useQueryClient();
+
+  useEffect(() => {
+    const unsubscribe = subscribeToRealtimeEvents(
+      (eventName) => {
+        if (
+          eventName !== "admin_rental_disputes_changed" &&
+          eventName !== "connected"
+        ) {
+          return;
+        }
+
+        void client.invalidateQueries({
+          queryKey: ordersQueryKeys.adminDisputes(),
+          refetchType: "active",
+        });
+      }
+    );
+
+    return unsubscribe;
+  }, [client]);
+
   return useQuery({
     queryKey: ordersQueryKeys.adminDisputes(),
     queryFn: ({ signal }) =>
