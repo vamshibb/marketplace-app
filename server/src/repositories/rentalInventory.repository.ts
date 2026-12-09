@@ -5,7 +5,7 @@ export const findRentalReservations = (productId: string, db: Prisma.Transaction
   where: {
     productId,
     transactionType: "RENT",
-    status: { in: [OrderStatus.ACCEPTED, OrderStatus.ACTIVE, OrderStatus.RETURN_PENDING] },
+    status: { in: [OrderStatus.ACCEPTED, OrderStatus.CANCELLING, OrderStatus.ACTIVE, OrderStatus.RETURN_PENDING] },
     ...(range ? { requestedFrom: { lt: range.to }, requestedTo: { gt: range.from } } : {}),
   },
   select: { requestedFrom: true, requestedTo: true, quantity: true },

@@ -2,6 +2,7 @@ import { createScopedSsePublisher } from "./scopedSsePublisher";
 
 export type AvailabilityChangeReason =
   | "RENTAL_ACCEPTED"
+  | "RENTAL_CANCELLED"
   | "RENTAL_COMPLETED"
   | "BLOCK_CREATED"
   | "BLOCK_DELETED";

@@ -350,18 +350,20 @@ export const notifyOrderCompleted = async (payload: OrderNotificationPayload): P
 
 export const notifyRentalTransition = async (
   payload: OrderNotificationPayload,
-  action: "start" | "return" | "confirm-return",
+  action: "start" | "return" | "confirm-return" | "cancel",
 ): Promise<void> => {
   if (shouldSkipNotification(payload.sender.id, payload.recipientId)) return;
   const titles = {
     start: "Rental Started",
     return: "Rental Marked Returned",
     "confirm-return": "Rental Return Confirmed",
+    cancel: "Rental Cancelled",
   };
   const descriptions = {
     start: "started the rental",
     return: "marked the rental item returned",
     "confirm-return": "confirmed the rental return",
+    cancel: "cancelled the rental",
   };
   await safeCreateNotification({
     recipientId: payload.recipientId,

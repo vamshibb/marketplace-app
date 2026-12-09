@@ -33,6 +33,7 @@ enum OrderStatus {
   COMPLETED
   ACTIVE
   RETURN_PENDING
+  CANCELLING
 }
 
 enum RentalDisputeStatus {

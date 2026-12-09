@@ -105,12 +105,14 @@ export const compareAndSwapPaymentStatus = async (
     id: string,
     expectedStatus: PaymentStatus,
     status: PaymentStatus,
-    data: PaymentStatusUpdateData = {}
+    data: PaymentStatusUpdateData = {},
+    expectedProviderPaymentId?: string | null,
 ) => {
     const result = await prisma.payment.updateMany({
         where: {
             id,
             status: expectedStatus,
+            providerPaymentId: expectedProviderPaymentId,
         },
         data: {
             status,

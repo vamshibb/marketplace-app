@@ -24,15 +24,70 @@ const loadOrderService = ({
   paymentServiceImpl,
   notificationImpl,
   dtoImpl,
+  publishAvailabilityChanged = () => undefined,
 }) => {
   mockModule(orderRepositoryPath, orderRepositoryImpl);
   mockModule(paymentServicePath, paymentServiceImpl);
   mockModule(notificationServicePath, notificationImpl);
   mockModule(dtoPath, dtoImpl);
-  mockModule(availabilityPublisherPath, { publishAvailabilityChanged: () => undefined });
+  mockModule(availabilityPublisherPath, { publishAvailabilityChanged });
   delete require.cache[orderServicePath];
   return require('../src/services/order.service.ts');
 };
+
+test('a failed accepted rental cancellation keeps its claim, blocks start, and can be retried by either participant', async () => {
+  const buyer = { id: 'buyer-1' };
+  const seller = { id: 'seller-1' };
+  const product = { id: 'product-1' };
+  let order = {
+    id: 'rent-cancellation', buyerId: buyer.id, sellerId: seller.id,
+    status: OrderStatus.ACCEPTED, transactionType: ListingType.RENT,
+    productId: product.id, product, buyer, seller,
+  };
+  const changes = [];
+  const notifications = [];
+  let cleanupAttempts = 0;
+  const service = loadOrderService({
+    orderRepositoryImpl: {
+      findOrderById: async () => order,
+      updateOrderStatus: async (id, status, expected, actor, transactionType) => {
+        assert.equal(id, order.id);
+        assert.equal(transactionType, ListingType.RENT);
+        assert.deepEqual(actor, status === OrderStatus.CANCELLING ? { sellerId: seller.id } : { buyerId: buyer.id });
+        if (order.status !== expected) return null;
+        order = { ...order, status };
+        return order;
+      },
+    },
+    paymentServiceImpl: {
+      settleAcceptedRentalCancellation: async () => {
+        assert.equal(order.status, OrderStatus.CANCELLING);
+        if (++cleanupAttempts === 1) throw new Error('provider unavailable');
+      },
+      captureRentalPaymentForStart: async () => assert.fail('CANCELLING rental reached capture'),
+    },
+    notificationImpl: {
+      notifyRentalTransition: async (payload, action) => notifications.push({ payload, action }),
+    },
+    dtoImpl: { toOrderDTO: (value) => value },
+    publishAvailabilityChanged: (...args) => changes.push(args),
+  });
+
+  await assert.rejects(service.cancelOrder(order.id, 'outsider'), { statusCode: 403 });
+  await assert.rejects(service.cancelOrder(order.id, seller.id), /provider unavailable/);
+  assert.equal(order.status, OrderStatus.CANCELLING);
+  assert.deepEqual(changes, []);
+  assert.deepEqual(notifications, []);
+  await assert.rejects(service.transitionRental(order.id, seller.id, 'start'), { statusCode: 409 });
+
+  const cancelled = await service.cancelOrder(order.id, buyer.id);
+  assert.equal(cancelled.status, OrderStatus.CANCELLED);
+  assert.deepEqual(changes, [[product.id, 'RENTAL_CANCELLED']]);
+  assert.deepEqual(notifications, [{
+    action: 'cancel',
+    payload: { recipientId: seller.id, sender: buyer, product, orderId: order.id },
+  }]);
+});
 
 test('transitionRental start captures before start and returns ACTIVE', async () => {
   const order = {

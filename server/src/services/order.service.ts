@@ -360,20 +360,67 @@ export const rejectOrder = async (
   return toOrderDTO(updatedOrder);
 };
 
-export const cancelOrder = async (
-  orderId: string,
-  buyerId: string
-) => {
+const cancelAcceptedRental = async (order: OrderRecord, userId: string) => {
+  const isBuyer = order.buyerId === userId;
+  if (!isBuyer) ensureSeller(order, userId);
+  const actor = isBuyer ? { buyerId: userId } : { sellerId: userId };
+
+  if (order.status === OrderStatus.ACCEPTED) {
+    const claimed = await orderRepository.updateOrderStatus(
+      order.id, OrderStatus.CANCELLING, OrderStatus.ACCEPTED, actor, "RENT"
+    );
+    if (claimed) {
+      emitOrderChanged(claimed.id, claimed.buyerId, claimed.sellerId);
+    } else {
+      const latest = await ensureOrderExists(order.id);
+      if (latest.status === OrderStatus.CANCELLED) return toOrderDTO(latest);
+      if (latest.status !== OrderStatus.CANCELLING) {
+        throw new AppError("Rental state changed concurrently. Please refresh and try again.", 409);
+      }
+    }
+  }
+
+  await paymentService.settleAcceptedRentalCancellation(order.id);
+
+  const cancelled = await orderRepository.updateOrderStatus(
+    order.id, OrderStatus.CANCELLED, OrderStatus.CANCELLING, actor, "RENT"
+  );
+  if (!cancelled) {
+    const latest = await ensureOrderExists(order.id);
+    if (latest.status === OrderStatus.CANCELLED) return toOrderDTO(latest);
+    throw new AppError("Rental state changed concurrently. Please refresh and try again.", 409);
+  }
+
+  emitOrderChanged(cancelled.id, cancelled.buyerId, cancelled.sellerId);
+  publishAvailabilityChanged(cancelled.productId, "RENTAL_CANCELLED");
+  await notificationService.notifyRentalTransition({
+    recipientId: isBuyer ? cancelled.sellerId : cancelled.buyerId,
+    sender: isBuyer ? cancelled.buyer : cancelled.seller,
+    product: cancelled.product,
+    orderId: cancelled.id,
+  }, "cancel");
+
+  return toOrderDTO(cancelled);
+};
+
+export const cancelOrder = async (orderId: string, userId: string) => {
   const order = await ensureOrderExists(orderId);
 
-  ensureBuyer(order, buyerId);
+  if (
+    order.transactionType === "RENT" &&
+    (order.status === OrderStatus.ACCEPTED || order.status === OrderStatus.CANCELLING)
+  ) {
+    return cancelAcceptedRental(order, userId);
+  }
+
+  ensureBuyer(order, userId);
   ensurePendingOrder(order, "cancelled");
 
   const updatedOrder = await orderRepository.updateOrderStatus(
     orderId,
     OrderStatus.CANCELLED,
     OrderStatus.PENDING,
-    { buyerId }
+    { buyerId: userId }
   );
   if (!updatedOrder) throw new AppError("Only pending orders can be cancelled.", 409);
 

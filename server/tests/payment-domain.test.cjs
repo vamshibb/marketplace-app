@@ -98,13 +98,14 @@ paymentRepositoryModule.exports = {
     payment.updatedAt = new Date();
     return payment;
   },
-  compareAndSwapPaymentStatus: async (id, expectedStatus, status, data = {}) => {
+  compareAndSwapPaymentStatus: async (id, expectedStatus, status, data = {}, expectedProviderPaymentId) => {
     const payment = paymentRepositoryState.byId.get(id);
     if (!payment) {
       throw new Error('Payment not found');
     }
 
-    if (payment.status !== expectedStatus) {
+    if (payment.status !== expectedStatus ||
+        (expectedProviderPaymentId !== undefined && payment.providerPaymentId !== expectedProviderPaymentId)) {
       return null;
     }
 
@@ -137,6 +138,7 @@ const {
   releaseRentalDeposit,
   captureRentalDeposit,
   settleCancelledOrderPayment,
+  settleAcceptedRentalCancellation,
   getSellerPayoutReadiness,
   captureRentalPaymentForStart,
 } = require('../src/services/payment.service.ts');
@@ -147,6 +149,112 @@ const clearState = () => {
   paymentRepositoryState.byOrderAndPurpose.clear();
   paymentRepositoryState.byKey.clear();
 };
+
+test('accepted rental cancellation syncs and refunds rent, cancels pending deposit locally, and can be retried', async () => {
+  clearState();
+  const deposit = await createPaymentRecord({
+    orderId: 'rent-order', purpose: PaymentPurpose.RENT_DEPOSIT, amount: '25.00', currency: 'USD',
+  });
+  const rent = await makePaymentWithProvider('rent-order', PaymentPurpose.RENT, '100.00', 'USD', 'rent-cancel');
+  rent.status = PaymentStatus.PROCESSING;
+  const calls = [];
+  const provider = {
+    async getStatus() {
+      calls.push('sync');
+      return { status: PaymentStatus.CAPTURED };
+    },
+    async refund() {
+      calls.push('refund');
+      return { status: PaymentStatus.REFUNDED };
+    },
+  };
+
+  await settleAcceptedRentalCancellation('rent-order', provider);
+  await settleAcceptedRentalCancellation('rent-order', provider);
+  assert.equal(deposit.status, PaymentStatus.CANCELLED);
+  assert.equal(rent.status, PaymentStatus.REFUNDED);
+  assert.deepEqual(calls, ['sync', 'refund']);
+});
+
+test('accepted rental cancellation cancels authorized rent and deposit and is retry-safe', async () => {
+  clearState();
+
+  const deposit = await makePaymentWithProvider(
+    'rent-order',
+    PaymentPurpose.RENT_DEPOSIT,
+    '25.00',
+    'USD',
+    'deposit-cancel'
+  );
+  deposit.status = PaymentStatus.AUTHORIZED;
+
+  const rent = await makePaymentWithProvider(
+    'rent-order',
+    PaymentPurpose.RENT,
+    '100.00',
+    'USD',
+    'rent-cancel'
+  );
+  rent.status = PaymentStatus.AUTHORIZED;
+
+  const calls = [];
+  const provider = {
+    async cancel(request) {
+      calls.push(request.purpose);
+      return { status: PaymentStatus.CANCELLED };
+    },
+  };
+
+  await settleAcceptedRentalCancellation('rent-order', provider);
+
+  assert.equal(deposit.status, PaymentStatus.CANCELLED);
+  assert.equal(rent.status, PaymentStatus.CANCELLED);
+
+  await settleAcceptedRentalCancellation('rent-order', provider);
+
+  assert.equal(deposit.status, PaymentStatus.CANCELLED);
+  assert.equal(rent.status, PaymentStatus.CANCELLED);
+  assert.equal(calls.length, 2);
+});
+
+test('accepted rental cancellation rejects a captured deposit without settling rent', async () => {
+  clearState();
+  const deposit = await makePaymentWithProvider(
+    'rent-order', PaymentPurpose.RENT_DEPOSIT, '25.00', 'USD', 'deposit-cancel'
+  );
+  deposit.status = PaymentStatus.CAPTURED;
+  const rent = await makePaymentWithProvider('rent-order', PaymentPurpose.RENT, '100.00', 'USD', 'rent-cancel');
+  rent.status = PaymentStatus.CAPTURED;
+
+  await assert.rejects(settleAcceptedRentalCancellation('rent-order', {}), { statusCode: 409 });
+  assert.equal(deposit.status, PaymentStatus.CAPTURED);
+  assert.equal(rent.status, PaymentStatus.CAPTURED);
+});
+
+test('accepted rental cancellation refunds rent when a concurrent capture wins at the provider', async () => {
+  clearState();
+  const rent = await makePaymentWithProvider('rent-order', PaymentPurpose.RENT, '100.00', 'USD', 'rent-cancel');
+  rent.status = PaymentStatus.AUTHORIZED;
+  const calls = [];
+  const provider = {
+    async cancel() {
+      calls.push('cancel');
+      throw new Error('already captured');
+    },
+    async getStatus() {
+      calls.push('sync');
+      return { status: PaymentStatus.CAPTURED };
+    },
+    async refund() {
+      calls.push('refund');
+      return { status: PaymentStatus.REFUNDED };
+    },
+  };
+
+  await settleAcceptedRentalCancellation('rent-order', provider);
+  assert.equal(rent.status, PaymentStatus.REFUNDED);
+  assert.deepEqual(calls, ['cancel', 'sync', 'refund']);
+});
 
 const makePaymentWithProvider = async (orderId, purpose, amount, currency, idempotencyKey, provider = 'mock-provider', providerPaymentId = 'provider-ref-1') => {
   const payment = await createPaymentRecord({ orderId, purpose, amount, currency, idempotencyKey });

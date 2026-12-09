@@ -1,4 +1,4 @@
-import { ListingType, PaymentPurpose, PaymentStatus, PaymentWebhookEventStatus, Prisma } from "../generated/prisma";
+import { ListingType, OrderStatus, PaymentPurpose, PaymentStatus, PaymentWebhookEventStatus, Prisma } from "../generated/prisma";
 import { AppError } from "../errors/AppError";
 import * as orderRepository from "../repositories/order.repository";
 import * as paymentRepository from "../repositories/payment.repository";
@@ -536,9 +536,16 @@ const updatePaymentWithTransition = async (
         provider: string | null;
         providerPaymentId: string | null;
         metadata: PaymentMetadataWrite;
-    }>
+    }>,
+    pendingWithoutAuthorization = false,
 ) => {
     const payment = await requirePaymentRecord(paymentId);
+    if (pendingWithoutAuthorization) {
+        if (payment.status === PaymentStatus.CANCELLED) return payment;
+        if (payment.status !== PaymentStatus.PENDING || payment.providerPaymentId !== null) {
+            throw new AppError("Payment changed before local cancellation.", 409);
+        }
+    }
     validateStatusTransition(payment.status, nextStatus);
 
     const mergedMetadata = mergeMetadata(payment.metadata, operationMetadata);
@@ -553,7 +560,8 @@ const updatePaymentWithTransition = async (
                 provider: providerData?.provider ?? payment.provider,
                 providerPaymentId: providerData?.providerPaymentId ?? payment.providerPaymentId,
                 metadata: providerData?.metadata ?? metadataValue,
-            }
+            },
+            pendingWithoutAuthorization ? null : undefined,
         );
 
         if (!updatedPayment) {
@@ -584,6 +592,17 @@ const updatePaymentWithTransition = async (
     }
 };
 
+const ensureRentalPaymentAuthorizationAllowed = (
+    order: { transactionType: ListingType; status: OrderStatus } | undefined
+): void => {
+    if (
+        order?.transactionType === ListingType.RENT &&
+        (order.status === OrderStatus.CANCELLING || order.status === OrderStatus.CANCELLED)
+    ) {
+        throw new AppError("Payment authorization is unavailable for this rental.", 409);
+    }
+};
+
 export const authorizeOrderPayment = async (
     orderId: string,
     buyerId: string,
@@ -603,6 +622,8 @@ export const authorizeOrderPayment = async (
             403
         );
     }
+
+    ensureRentalPaymentAuthorizationAllowed(order);
 
     const purpose =
         order.transactionType === ListingType.SALE
@@ -877,6 +898,63 @@ export const settleCancelledOrderPayment = async (
     );
 };
 
+export const settleAcceptedRentalCancellation = async (
+    orderId: string,
+    paymentProvider: PaymentProvider = getConfiguredPaymentProvider()
+): Promise<void> => {
+    for (const purpose of [PaymentPurpose.RENT_DEPOSIT, PaymentPurpose.RENT]) {
+        let payment = await getPaymentByOrderAndPurpose(orderId, purpose);
+        if (!payment) continue;
+
+        // Let an authorization already running in this process persist its provider reference.
+        const authorizeKey = resolveOperationIdempotencyKey(payment, "authorize");
+        const authorizing = paymentOperationLocks.get(`${payment.id}:authorize:${authorizeKey}`);
+        if (authorizing) {
+            await authorizing;
+            payment = await requirePaymentRecord(payment.id);
+        }
+
+        if (payment.status === PaymentStatus.PROCESSING) {
+            payment = await syncPaymentStatus(payment.id, paymentProvider);
+        }
+
+        if (payment.status === PaymentStatus.AUTHORIZED) {
+            try {
+                await cancelPayment(payment.id, paymentProvider);
+                continue;
+            } catch (error) {
+                if (!payment.providerPaymentId) throw error;
+                // A concurrent start may have captured at the provider before persisting locally.
+                payment = await requirePaymentRecord(payment.id);
+                if (payment.status === PaymentStatus.AUTHORIZED) {
+                    payment = await syncPaymentStatus(payment.id, paymentProvider);
+                }
+                if (payment.status === PaymentStatus.AUTHORIZED) throw error;
+            }
+        }
+
+        if (payment.status === PaymentStatus.CANCELLED) continue;
+
+        if (purpose === PaymentPurpose.RENT) {
+            if (payment.status === PaymentStatus.REFUNDED) continue;
+            if (payment.status === PaymentStatus.CAPTURED) {
+                await refundPayment(payment.id, paymentProvider);
+                continue;
+            }
+        }
+
+        if (payment.status === PaymentStatus.PENDING && payment.providerPaymentId === null) {
+            await updatePaymentWithTransition(payment.id, PaymentStatus.CANCELLED, undefined, undefined, true);
+            continue;
+        }
+
+        throw new AppError(
+            `Cancellation cannot settle a ${purpose} payment in status ${payment.status}.`,
+            409
+        );
+    }
+};
+
 export const authorizeRentalDeposit = async (
     orderId: string,
     buyerId: string,
@@ -902,6 +980,8 @@ export const authorizeRentalDeposit = async (
             409
         );
     }
+
+    ensureRentalPaymentAuthorizationAllowed(order);
 
     if (
         order.rentalDepositAmount === null ||
@@ -1045,6 +1125,10 @@ export const captureRentalPaymentForStart = async (
         );
     }
 
+    if (order.status !== OrderStatus.ACCEPTED) {
+        throw new AppError("Only accepted rentals can start.", 409);
+    }
+
     const payment = await paymentRepository.findPaymentByOrderAndPurpose(
         orderId,
         PaymentPurpose.RENT
@@ -1106,6 +1190,10 @@ export const authorizePayment = async (
 
     return withPaymentOperationLock(payment.id, "authorize", operationIdempotencyKey, async () => {
         const currentPayment = await requirePaymentRecord(paymentId);
+
+        if (currentPayment.purpose !== PaymentPurpose.SALE) {
+            ensureRentalPaymentAuthorizationAllowed(currentPayment.order);
+        }
 
         if (currentPayment.status === PaymentStatus.AUTHORIZED) {
             return {
