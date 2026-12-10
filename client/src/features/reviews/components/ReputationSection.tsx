@@ -27,7 +27,7 @@ export const ReputationSection = ({ role, summary, reviews, targetId, targetRef 
             ref={review.id === targetId ? targetRef : undefined} tabIndex={review.id === targetId ? -1 : undefined}
             className="scroll-mt-20 space-y-2 rounded-md py-3 data-[highlighted=true]:bg-blue-50 data-[highlighted=true]:ring-2 data-[highlighted=true]:ring-blue-200">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="min-w-0 text-sm font-medium wrap-anywhere text-slate-800">{review.reviewer.displayName ?? review.reviewer.email}</p>
+              <p className="min-w-0 text-sm font-medium wrap-anywhere text-slate-800">{review.reviewer.displayName?.trim() || "Marketplace user"}</p>
               <time dateTime={review.createdAt} className="text-xs text-slate-500">{new Date(review.createdAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</time>
             </div>
             <span role="img" aria-label={`${review.rating} out of 5 stars`} className="flex gap-0.5">
