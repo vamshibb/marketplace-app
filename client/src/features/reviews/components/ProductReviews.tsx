@@ -31,7 +31,7 @@ export const ProductReviews = ({ productId }: { productId: string }): ReactEleme
         <ul className="divide-y divide-slate-100">
           {items.map(review => <li key={review.id} className="space-y-2 py-3 last:pb-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="min-w-0 text-sm font-medium wrap-anywhere text-slate-800">{review.user.displayName ?? review.user.email}</p>
+              <p className="min-w-0 text-sm font-medium wrap-anywhere text-slate-800">{review.user.displayName?.trim() || "Marketplace user"}</p>
               <time dateTime={review.createdAt} className="text-xs text-slate-500">
                 {new Date(review.createdAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
               </time>

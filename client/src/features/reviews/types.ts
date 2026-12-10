@@ -1,4 +1,3 @@
-import type { UserSummary } from "../auth";
 
 export type ReviewTarget = "product" | "seller" | "buyer";
 export type ReviewKind = "product" | "user";
@@ -22,6 +21,11 @@ export interface CreatedReview {
   revieweeId?: string;
 }
 
+export interface PublicUserSummary {
+  id: string;
+  displayName: string | null;
+}
+
 export interface ProductReview {
   id: string;
   orderId: string | null;
@@ -31,7 +35,7 @@ export interface ProductReview {
   comment: string | null;
   createdAt: string;
   updatedAt: string;
-  user: UserSummary;
+  user: PublicUserSummary;
 }
 
 export interface ReputationSummary {
@@ -44,7 +48,7 @@ export interface UserReputationReview {
   rating: number;
   comment: string | null;
   createdAt: string;
-  reviewer: UserSummary;
+  reviewer: PublicUserSummary;
   transactionType: "SALE" | "RENT";
   product: { id: string; title: string };
   role: "SELLER" | "BUYER";
