@@ -1,4 +1,4 @@
-import { userSummarySelect } from "./user.select";
+import { publicUserSelect } from "./user.select";
 import { ReviewUpdate } from "../validators/reviewValidators";
 import { prisma } from "../prisma/client";
 
@@ -36,7 +36,7 @@ export const getProductReviews = (
     },
     include: {
       user: {
-        select: userSummarySelect,
+        select: publicUserSelect,
       },
     },
     orderBy: {

@@ -1,6 +1,5 @@
 import type { ListingType } from "../generated/prisma";
-import { toUserSummary, type UserSummary } from "./user.dto";
-
+import type { PublicUserSummary } from "./user.dto";
 export type RevieweeRole = "SELLER" | "BUYER";
 
 interface UserReviewSource {
@@ -8,7 +7,7 @@ interface UserReviewSource {
   rating: number;
   comment: string | null;
   createdAt: Date;
-  reviewer: UserSummary;
+  reviewer: PublicUserSummary;
   order: {
     transactionType: ListingType;
     product: { id: string; title: string };
@@ -20,7 +19,7 @@ export interface ReceivedUserReviewDTO {
   rating: number;
   comment: string | null;
   createdAt: Date;
-  reviewer: UserSummary;
+  reviewer: PublicUserSummary;
   transactionType: ListingType;
   product: { id: string; title: string };
   role: RevieweeRole;
@@ -42,7 +41,7 @@ export const toReceivedUserReviewDTO = (review: UserReviewSource, role: Reviewee
   rating: review.rating,
   comment: review.comment,
   createdAt: review.createdAt,
-  reviewer: toUserSummary(review.reviewer),
+  reviewer: review.reviewer,
   transactionType: review.order.transactionType,
   product: { id: review.order.product.id, title: review.order.product.title },
   role,

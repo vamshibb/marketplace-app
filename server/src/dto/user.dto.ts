@@ -13,3 +13,8 @@ export const toUserSummary = (user: UserSummary) => ({
   displayName: user.displayName,
   role: user.role,
 });
+
+export type PublicUserSummary = {
+  id: string;
+  displayName: string | null;
+};

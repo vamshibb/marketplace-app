@@ -1,6 +1,6 @@
 import { prisma } from "../prisma/client";
 import { ReviewUpdate } from "../validators/reviewValidators";
-import { userSummarySelect } from "./user.select";
+import { publicUserSelect } from "./user.select";
 
 export const findReceivedUserReviews = (revieweeId: string) => prisma.userReview.findMany({
   where: { revieweeId },
@@ -9,7 +9,7 @@ export const findReceivedUserReviews = (revieweeId: string) => prisma.userReview
     rating: true,
     comment: true,
     createdAt: true,
-    reviewer: { select: userSummarySelect },
+    reviewer: { select: publicUserSelect },
     order: {
       select: {
         transactionType: true,

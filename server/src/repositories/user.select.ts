@@ -6,3 +6,8 @@ export const userSummarySelect = {
   displayName: true,
   role: true,
 } satisfies Prisma.UserSelect;
+
+export const publicUserSelect = {
+  id: true,
+  displayName: true,
+} satisfies Prisma.UserSelect;
