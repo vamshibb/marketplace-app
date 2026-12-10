@@ -22,6 +22,7 @@ import {
   OrdersPage,
   MyReputationPage,
   AdminRentalDisputesPage,
+  AccountPage,
 } from "./lazyPages";
 
 export const router = createBrowserRouter([
@@ -109,6 +110,14 @@ export const router = createBrowserRouter([
                 ),
               },
             ],
+          },
+          {
+            path: "/account",
+            element: (
+              <Suspense fallback={<p>Loading...</p>}>
+                <AccountPage />
+              </Suspense>
+            ),
           },
         ],
       },

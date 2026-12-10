@@ -20,3 +20,7 @@ export interface AuthSession {
   token: string;
   user: UserSummary;
 }
+
+export interface UpdateProfileRequest {
+  displayName: string;
+}

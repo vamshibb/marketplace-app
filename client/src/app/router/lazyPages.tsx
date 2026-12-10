@@ -1,7 +1,7 @@
 import { lazy } from "react";
 
 export const OrdersPage = lazy(() => import("../../features/orders").then((module) => ({ default: module.OrdersPage })));
-
+export const AccountPage = lazy(() => import("../../features/auth/pages/AccountPage").then((module) => ({ default: module.AccountPage })));
 export const LoginPage = lazy(() => import("../../features/auth/pages/LoginPage").then((module) => ({ default: module.LoginPage })));
 export const RegisterPage = lazy(() => import("../../features/auth/pages/RegisterPage").then((module) => ({ default: module.RegisterPage })));
 export const ProductDetailPage = lazy(() => import("../../features/products/pages/ProductDetailPage").then((module) => ({ default: module.ProductDetailPage })));
