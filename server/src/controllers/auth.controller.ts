@@ -7,6 +7,7 @@ import {
 import { AuthRequest } from "../middleware/authMiddleware";
 import * as authService from "../services/auth.service";
 import { successResponse } from "../utils/apiResponse";
+import { updateProfileSchema } from "../validators/authValidators";
 
 export const register = async (
   req: Request,
@@ -62,6 +63,30 @@ export const me = async (
       successResponse(
         user,
         "User retrieved successfully"
+      )
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateMe = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const { displayName } = updateProfileSchema.parse(req.body);
+
+    const user = await authService.updateCurrentUser(
+      req.user!.id,
+      displayName
+    );
+
+    return res.json(
+      successResponse(
+        user,
+        "Profile updated successfully"
       )
     );
   } catch (error) {

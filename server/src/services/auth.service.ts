@@ -79,3 +79,13 @@ export const getCurrentUser = async (
 
   return user;
 };
+
+export const updateCurrentUser = async (
+  userId: string,
+  displayName: string
+) => {
+  return authRepository.updateUserProfile(
+    userId,
+    displayName.trim()
+  );
+};

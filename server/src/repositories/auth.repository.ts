@@ -37,3 +37,14 @@ export const findAdminUserIds = () => {
     },
   });
 };
+
+export const updateUserProfile = (
+  id: string,
+  displayName: string
+) => {
+  return prisma.user.update({
+    where: { id },
+    data: { displayName },
+    select: userSummarySelect,
+  });
+};
