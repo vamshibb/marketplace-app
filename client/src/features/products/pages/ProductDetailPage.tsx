@@ -10,6 +10,7 @@ import { ProductDescription } from "../components/ProductDescription";
 import { ProductDetailGallery } from "../components/ProductDetailGallery";
 import { useDeleteProductMutation } from "../hooks/useDeleteProductMutation";
 import { useProductQuery } from "../hooks/useProductQuery";
+import { ReportUserButton } from "../../reports";
 
 export const ProductDetailPage = () => {
   const { id } = useParams();
@@ -172,15 +173,19 @@ export const ProductDetailPage = () => {
 
             <ProductDescription key={`${product.id}:${product.description}`} description={product.description} />
 
-              {!isOwner && (
-                <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4">
-                  {(!isAuthenticated || currentUser) && <div className="relative size-11 [&>button]:inset-0">
-                    <WishlistButton product={product} />
-                  </div>}
-                  <ContactSellerButton productId={product.id} sellerId={product.sellerId} sellerLabel={product.seller.displayName ?? product.seller.email} />
-                  <RequestOrderButton key={product.id} product={product} />
-                </div>
-              )}
+            {!isOwner && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
+                {(!isAuthenticated || currentUser) && <div className="relative size-11 [&>button]:inset-0">
+                  <WishlistButton product={product} />
+                </div>}
+                <ContactSellerButton productId={product.id} sellerId={product.sellerId} sellerLabel={product.seller.displayName ?? product.seller.email} />
+                <RequestOrderButton key={product.id} product={product} />
+                <ReportUserButton
+                  userId={product.sellerId}
+                  userLabel={product.seller.displayName ?? product.seller.email}
+                />
+              </div>
+            )}
 
             {deleteProductMutation.isError && (
               <p className="text-sm text-red-600" role="alert">
