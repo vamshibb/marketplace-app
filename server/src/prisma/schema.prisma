@@ -68,6 +68,20 @@ enum PaymentWebhookEventStatus {
   FAILED
 }
 
+enum UserReportReason {
+  HARASSMENT
+  FRAUD
+  SPAM
+  INAPPROPRIATE_CONTENT
+  OTHER
+}
+
+enum UserReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
 enum RentalDisputeResolution {
   RELEASE_DEPOSIT
   CAPTURE_DEPOSIT
@@ -79,18 +93,19 @@ enum UserRole {
 }
 
 model User {
-  id                       String                    @id @default(cuid())
-  email                    String                    @unique
-  displayName              String?
-  password                 String
-  role                     UserRole                  @default(USER)
-  createdAt                DateTime                  @default(now())
-  updatedAt                DateTime                  @updatedAt
+  id          String   @id @default(cuid())
+  email       String   @unique
+  displayName String?
+  password    String
+  role        UserRole @default(USER)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
   favorites                Favorite[]
   products                 Product[]
   reviews                  Review[]
-  userReviewsWritten       UserReview[] @relation("UserReviewsWritten")
-  userReviewsReceived      UserReview[] @relation("UserReviewsReceived")
+  userReviewsWritten       UserReview[]              @relation("UserReviewsWritten")
+  userReviewsReceived      UserReview[]              @relation("UserReviewsReceived")
   conversationParticipants ConversationParticipant[]
   sentMessages             Message[]
   receivedNotifications    Notification[]            @relation("NotificationRecipient")
@@ -98,6 +113,10 @@ model User {
   purchasedOrders          Order[]                   @relation("OrderBuyer")
   soldOrders               Order[]                   @relation("OrderSeller")
   openedRentalDisputes     RentalDispute[]           @relation("RentalDisputeOpenedBy")
+
+  submittedReports UserReport[] @relation("UserReportsSubmitted")
+  receivedReports  UserReport[] @relation("UserReportsReceived")
+  reviewedReports  UserReport[] @relation("UserReportsReviewed")
 }
 
 model Category {
@@ -129,12 +148,12 @@ model Product {
   description String
   price       Float
 
-  currency                String   @default("CAD")
-  rentalDepositUnitAmount Decimal? @db.Decimal(10, 2)
-  listingType ListingType @default(SALE)
-  quantityAvailable Int @default(1)
-  minRentalDays Int?
-  maxRentalDays Int?
+  currency                String      @default("CAD")
+  rentalDepositUnitAmount Decimal?    @db.Decimal(10, 2)
+  listingType             ListingType @default(SALE)
+  quantityAvailable       Int         @default(1)
+  minRentalDays           Int?
+  maxRentalDays           Int?
 
   sellerId   String
   categoryId String?
@@ -145,11 +164,11 @@ model Product {
   seller   User      @relation(fields: [sellerId], references: [id])
   category Category? @relation(fields: [categoryId], references: [id])
 
-  media         ProductMedia[]
-  reviews       Review[]
-  favorites     Favorite[]
-  conversations Conversation[]
-  orders        Order[]
+  media              ProductMedia[]
+  reviews            Review[]
+  favorites          Favorite[]
+  conversations      Conversation[]
+  orders             Order[]
   availabilityBlocks AvailabilityBlock[]
 }
 
@@ -183,7 +202,7 @@ model Review {
 }
 
 model UserReview {
-  id         String @id @default(cuid())
+  id         String   @id @default(cuid())
   orderId    String
   reviewerId String
   revieweeId String
@@ -193,8 +212,8 @@ model UserReview {
   updatedAt  DateTime @updatedAt
 
   order    Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  reviewer User @relation("UserReviewsWritten", fields: [reviewerId], references: [id], onDelete: Restrict)
-  reviewee User @relation("UserReviewsReceived", fields: [revieweeId], references: [id], onDelete: Restrict)
+  reviewer User  @relation("UserReviewsWritten", fields: [reviewerId], references: [id], onDelete: Restrict)
+  reviewee User  @relation("UserReviewsReceived", fields: [revieweeId], references: [id], onDelete: Restrict)
 
   @@unique([orderId, reviewerId, revieweeId])
   @@index([revieweeId])
@@ -282,7 +301,7 @@ model Notification {
 
   @@index([recipientId])
   @@index([recipientId, isRead])
-@@index([recipientId, createdAt(sort: Desc)])
+  @@index([recipientId, createdAt(sort: Desc)])
 }
 
 model Order {
@@ -298,8 +317,8 @@ model Order {
   unitPrice Decimal @db.Decimal(10, 2)
 
   // Immutable financial snapshot captured when the order is created.
-  currency            String  @default("CAD")
-  subtotal            Decimal @db.Decimal(10, 2)
+  currency            String   @default("CAD")
+  subtotal            Decimal  @db.Decimal(10, 2)
   rentalDays          Int?
   rentalDepositAmount Decimal? @db.Decimal(10, 2)
 
@@ -307,9 +326,9 @@ model Order {
   productTitle    String
   status          OrderStatus @default(PENDING)
 
-  requestedFrom DateTime?
-  requestedTo   DateTime?
-  notes         String?
+  requestedFrom             DateTime?
+  requestedTo               DateTime?
+  notes                     String?
   returnSettlementStartedAt DateTime?
 
   createdAt DateTime @default(now())
@@ -331,39 +350,39 @@ model Order {
 }
 
 model RentalDispute {
-  id          String                   @id @default(cuid())
-  orderId     String                   @unique
-  openedById  String
-  reason      String
-  details     String?
-  status      RentalDisputeStatus      @default(OPEN)
-  resolution  RentalDisputeResolution?
-  resolvedAt  DateTime?
-  createdAt   DateTime                 @default(now())
-  updatedAt   DateTime                 @updatedAt
+  id         String                   @id @default(cuid())
+  orderId    String                   @unique
+  openedById String
+  reason     String
+  details    String?
+  status     RentalDisputeStatus      @default(OPEN)
+  resolution RentalDisputeResolution?
+  resolvedAt DateTime?
+  createdAt  DateTime                 @default(now())
+  updatedAt  DateTime                 @updatedAt
 
-  order       Order                    @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  openedBy    User                     @relation("RentalDisputeOpenedBy", fields: [openedById], references: [id], onDelete: Restrict)
+  order    Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  openedBy User  @relation("RentalDisputeOpenedBy", fields: [openedById], references: [id], onDelete: Restrict)
 
   @@index([openedById])
   @@index([status])
 }
 
 model Payment {
-  id               String        @id @default(cuid())
-  orderId          String
-  purpose          PaymentPurpose
-  provider         String?
+  id                String         @id @default(cuid())
+  orderId           String
+  purpose           PaymentPurpose
+  provider          String?
   providerPaymentId String?
-  amount           Decimal       @db.Decimal(10, 2)
-  currency         String
-  status           PaymentStatus @default(PENDING)
-  idempotencyKey   String        @unique
-  metadata         Json?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  amount            Decimal        @db.Decimal(10, 2)
+  currency          String
+  status            PaymentStatus  @default(PENDING)
+  idempotencyKey    String         @unique
+  metadata          Json?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
 
-  order        Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order         Order                 @relation(fields: [orderId], references: [id], onDelete: Restrict)
   webhookEvents PaymentWebhookEvent[]
 
   @@unique([orderId, purpose])
@@ -376,19 +395,19 @@ model Payment {
 }
 
 model PaymentWebhookEvent {
-  id               String                    @id @default(cuid())
-  provider         String
-  providerEventId  String
-  eventType        String
-  paymentId        String?
+  id                String                    @id @default(cuid())
+  provider          String
+  providerEventId   String
+  eventType         String
+  paymentId         String?
   providerPaymentId String?
-  status           PaymentWebhookEventStatus @default(RECEIVED)
-  occurredAt       DateTime?
-  receivedAt       DateTime                  @default(now())
-  processedAt      DateTime?
-  reason           String?
-  createdAt        DateTime                  @default(now())
-  updatedAt        DateTime                  @updatedAt
+  status            PaymentWebhookEventStatus @default(RECEIVED)
+  occurredAt        DateTime?
+  receivedAt        DateTime                  @default(now())
+  processedAt       DateTime?
+  reason            String?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
 
   payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
 
@@ -411,4 +430,28 @@ model AvailabilityBlock {
   product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, blockedFrom, blockedTo])
+}
+
+model UserReport {
+  id             String           @id @default(cuid())
+  reporterId     String
+  reportedUserId String
+  reason         UserReportReason
+  details        String?
+  status         UserReportStatus @default(PENDING)
+
+  reviewedById   String?
+  reviewedAt     DateTime?
+  resolutionNote String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  reporter     User  @relation("UserReportsSubmitted", fields: [reporterId], references: [id], onDelete: Restrict)
+  reportedUser User  @relation("UserReportsReceived", fields: [reportedUserId], references: [id], onDelete: Restrict)
+  reviewedBy   User? @relation("UserReportsReviewed", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([reporterId])
+  @@index([reportedUserId])
+  @@index([status, createdAt])
 }

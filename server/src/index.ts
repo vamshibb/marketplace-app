@@ -28,6 +28,7 @@ import rentalDisputeRoutes from "./routes/rentalDispute.routes";
 import userReviewRoutes from "./routes/userReview.routes";
 import userRoutes from "./routes/user.routes";
 import realtimeRoutes from "./routes/realtime.routes";
+import userReportRoutes from "./routes/userReport.routes";
 
 const app = express();
 
@@ -68,6 +69,7 @@ app.use("/api", realtimeRoutes);
 app.use("/api", orderRoutes);
 app.use("/api", paymentRoutes);
 app.use("/api", rentalDisputeRoutes);
+app.use("/api/user-reports", userReportRoutes);
 app.use(errorMiddleware);
 
 app.listen(env.PORT, () => {
