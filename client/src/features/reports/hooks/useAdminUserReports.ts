@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { subscribeToRealtimeEvents } from "../../../shared/realtime/realtimeEvents";
 import {
   useMutation,
   useQuery,
@@ -18,6 +20,28 @@ import type {
 const adminUserReportsKey = ["user-reports", "admin", "pending"] as const;
 
 export const useAdminUserReportsQuery = () => {
+  const client = useQueryClient();
+
+  useEffect(() => {
+    const unsubscribe = subscribeToRealtimeEvents(
+      (eventName) => {
+        if (
+          eventName !== "admin_user_reports_changed" &&
+          eventName !== "connected"
+        ) {
+          return;
+        }
+
+        void client.invalidateQueries({
+          queryKey: adminUserReportsKey,
+          refetchType: "active",
+        });
+      }
+    );
+
+    return unsubscribe;
+  }, [client]);
+
   return useQuery({
     queryKey: adminUserReportsKey,
     queryFn: ({ signal }) =>
