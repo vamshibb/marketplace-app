@@ -10,7 +10,9 @@ export type UserRealtimeEvent =
     | { scope: "conversation"; conversationId: string }
     | { scope: "all" }
   }
-  | { type: "order_changed"; data: { orderId: string } } | { type: "admin_rental_disputes_changed"; data: {} };
+  | { type: "order_changed"; data: { orderId: string } }
+  | { type: "admin_rental_disputes_changed"; data: {} }
+  | { type: "admin_user_reports_changed"; data: {} };
 
 export const createUserRealtimePublisher = (heartbeatMs = 25_000) => {
   const publisher = createScopedSsePublisher({
@@ -68,6 +70,17 @@ export const publishAdminRentalDisputesChanged = (
   for (const userId of userIds) {
     publishUserEvent(userId, {
       type: "admin_rental_disputes_changed",
+      data: {},
+    });
+  }
+};
+
+export const publishAdminUserReportsChanged = (adminUserIds: string[]): void => {
+  const userIds = new Set(adminUserIds.filter((userId) => Boolean(userId && userId.trim())));
+
+  for (const userId of userIds) {
+    publishUserEvent(userId, {
+      type: "admin_user_reports_changed",
       data: {},
     });
   }

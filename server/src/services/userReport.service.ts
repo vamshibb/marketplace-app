@@ -2,6 +2,16 @@ import { UserReportReason } from "../generated/prisma";
 import { AppError } from "../errors/AppError";
 import * as authRepository from "../repositories/auth.repository";
 import * as userReportRepository from "../repositories/userReport.repository";
+import { publishAdminUserReportsChanged } from "../utils/userRealtimePublisher";
+
+const notifyAdminUserReportsChanged = async (): Promise<void> => {
+  try {
+    const admins = await authRepository.findAdminUserIds();
+    publishAdminUserReportsChanged(admins.map((admin) => admin.id));
+  } catch {
+    // Realtime invalidation must never fail a successful report mutation.
+  }
+};
 
 export const createUserReport = async (
   reporterId: string,
@@ -34,12 +44,15 @@ export const createUserReport = async (
     );
   }
 
-  return userReportRepository.createUserReport(
+  const report = await userReportRepository.createUserReport(
     reporterId,
     reportedUserId,
     reason,
     details
   );
+
+  void notifyAdminUserReportsChanged();
+  return report;
 };
 
 export const getPendingUserReports = async () => {
@@ -66,6 +79,8 @@ export const reviewUserReport = async (
       409
     );
   }
+
+  void notifyAdminUserReportsChanged();
 
   return {
     id: reportId,
