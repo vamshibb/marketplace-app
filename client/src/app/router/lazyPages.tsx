@@ -24,3 +24,8 @@ export const AdminRentalDisputesPage = lazy(() =>
         }),
     ),
 );
+export const AdminUserReportsPage = lazy(() =>
+    import("../../features/reports/pages/AdminUserReportsPage").then(
+        (module) => ({ default: module.AdminUserReportsPage }),
+    ),
+);

@@ -21,3 +21,29 @@ export interface UserReport {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface AdminUserSummary {
+  id: string;
+  email: string;
+  displayName: string | null;
+  role: "USER" | "ADMIN";
+}
+
+export interface AdminUserReport {
+  id: string;
+  reason: UserReportReason;
+  details: string | null;
+  status: "PENDING";
+  createdAt: string;
+  reporter: AdminUserSummary;
+  reportedUser: AdminUserSummary;
+}
+
+export type UserReportReviewStatus =
+  | "RESOLVED"
+  | "DISMISSED";
+
+export interface ReviewUserReportRequest {
+  status: UserReportReviewStatus;
+  resolutionNote?: string;
+}

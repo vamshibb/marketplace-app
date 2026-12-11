@@ -23,6 +23,7 @@ import {
   MyReputationPage,
   AdminRentalDisputesPage,
   AccountPage,
+  AdminUserReportsPage,
 } from "./lazyPages";
 
 export const router = createBrowserRouter([
@@ -106,6 +107,14 @@ export const router = createBrowserRouter([
                 element: (
                   <Suspense fallback={<p>Loading...</p>}>
                     <AdminRentalDisputesPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: "/admin/user-reports",
+                element: (
+                  <Suspense fallback={<p>Loading...</p>}>
+                    <AdminUserReportsPage />
                   </Suspense>
                 ),
               },

@@ -1,7 +1,9 @@
 import { api } from "../../../shared/api/axios";
 import type { ApiResponse } from "../../../shared/types/api";
 import type {
+  AdminUserReport,
   CreateUserReportRequest,
+  ReviewUserReportRequest,
   UserReport,
 } from "../types";
 
@@ -10,6 +12,31 @@ export const createUserReport = async (
 ): Promise<UserReport> => {
   const response = await api.post<ApiResponse<UserReport>>(
     "/user-reports",
+    request,
+  );
+
+  return response.data.data;
+};
+
+export const getPendingUserReports = async (
+  signal?: AbortSignal,
+): Promise<AdminUserReport[]> => {
+  const response = await api.get<ApiResponse<AdminUserReport[]>>(
+    "/user-reports",
+    { signal },
+  );
+
+  return response.data.data;
+};
+
+export const reviewUserReport = async (
+  reportId: string,
+  request: ReviewUserReportRequest,
+): Promise<{ id: string; status: "RESOLVED" | "DISMISSED" }> => {
+  const response = await api.patch<
+    ApiResponse<{ id: string; status: "RESOLVED" | "DISMISSED" }>
+  >(
+    `/user-reports/${encodeURIComponent(reportId)}`,
     request,
   );
 

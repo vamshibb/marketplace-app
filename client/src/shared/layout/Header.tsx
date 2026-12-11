@@ -44,12 +44,20 @@ export const Header = () => {
                 <NavLink to="/messages" className={navLinkClassName}>Messages</NavLink>
                 <NavLink to="/orders" className={navLinkClassName}>Orders</NavLink>
                 {currentUser?.role === "ADMIN" && (
-                  <NavLink
-                    to="/admin/rental-disputes"
-                    className={navLinkClassName}
-                  >
-                    Disputes
-                  </NavLink>
+                  <>
+                    <NavLink
+                      to="/admin/rental-disputes"
+                      className={navLinkClassName}
+                    >
+                      Disputes
+                    </NavLink>
+                    <NavLink
+                      to="/admin/user-reports"
+                      className={navLinkClassName}
+                    >
+                      Reports
+                    </NavLink>
+                  </>
                 )}
               </>
             )}
@@ -58,31 +66,31 @@ export const Header = () => {
           <div className="ml-auto flex min-w-0 items-center gap-1">
             {isAuthenticated ? (
               <>
-              <NotificationBell key={currentUser?.id ?? "loading"} userId={currentUser?.id ?? ""} />
-              <details
-                className="relative min-w-0"
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    event.currentTarget.open = false;
-                    event.currentTarget.querySelector("summary")?.focus();
-                  }
-                }}
-                onBlur={(event) => {
-                  if (!event.currentTarget.contains(event.relatedTarget)) {
-                    event.currentTarget.open = false;
-                  }
-                }}
-              >
-                <summary className="flex max-w-44 cursor-pointer list-none items-center gap-2 rounded-lg p-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 lg:max-w-60 [&::-webkit-details-marker]:hidden">
-                  <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-700">
-                    {accountInitial}
-                  </span>
-                  <span className="min-w-0 truncate">
-                  {currentUser?.displayName ?? currentUser?.email ?? "Loading account…"}
-                  </span>
-                  <ChevronDown className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
-                </summary>
-                <div className="absolute right-0 top-full z-20 mt-2 min-w-40 rounded-lg border border-gray-200 bg-white p-1 shadow-lg">
+                <NotificationBell key={currentUser?.id ?? "loading"} userId={currentUser?.id ?? ""} />
+                <details
+                  className="relative min-w-0"
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.currentTarget.open = false;
+                      event.currentTarget.querySelector("summary")?.focus();
+                    }
+                  }}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) {
+                      event.currentTarget.open = false;
+                    }
+                  }}
+                >
+                  <summary className="flex max-w-44 cursor-pointer list-none items-center gap-2 rounded-lg p-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 lg:max-w-60 [&::-webkit-details-marker]:hidden">
+                    <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-700">
+                      {accountInitial}
+                    </span>
+                    <span className="min-w-0 truncate">
+                      {currentUser?.displayName ?? currentUser?.email ?? "Loading account…"}
+                    </span>
+                    <ChevronDown className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  </summary>
+                  <div className="absolute right-0 top-full z-20 mt-2 min-w-40 rounded-lg border border-gray-200 bg-white p-1 shadow-lg">
                     <Link
                       to="/account"
                       onClick={(event) => {
@@ -93,18 +101,18 @@ export const Header = () => {
                     >
                       Account
                     </Link>
-                  <Link to="/reputation"
-                    onClick={event => { const menu = event.currentTarget.closest("details"); if (menu) menu.open = false; }}
-                    className="block w-full rounded px-4 py-2 text-left hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">My Reputation</Link>
-                  <button
-                    type="button"
-                    className="w-full rounded px-4 py-2 text-left hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                    onClick={handleLogout}
-                  >
-                    Logout
-                  </button>
-                </div>
-              </details>
+                    <Link to="/reputation"
+                      onClick={event => { const menu = event.currentTarget.closest("details"); if (menu) menu.open = false; }}
+                      className="block w-full rounded px-4 py-2 text-left hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">My Reputation</Link>
+                    <button
+                      type="button"
+                      className="w-full rounded px-4 py-2 text-left hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      onClick={handleLogout}
+                    >
+                      Logout
+                    </button>
+                  </div>
+                </details>
               </>
             ) : (
               <>
