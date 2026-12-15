@@ -9,6 +9,7 @@ import {
 import * as conversationRepository from "../repositories/conversation.repository";
 import * as productRepository from "../repositories/product.repository";
 import { publishUserEvent } from "../utils/userRealtimePublisher";
+import * as userBlockRepository from "../repositories/userBlock.repository";
 
 const ensureConversationExists = async (
   conversationId: string
@@ -64,6 +65,17 @@ export const createConversation = async (
     );
   }
 
+  const block = await userBlockRepository.findBlockBetweenUsers(
+    buyerId,
+    product.sellerId
+  );
+
+  if (block) {
+    throw new AppError(
+      "You cannot start a conversation with this user.",
+      403
+    );
+  }
   const { conversation, message } = await conversationRepository.createConversationWithMessage(
     productId,
     [buyerId, product.sellerId],

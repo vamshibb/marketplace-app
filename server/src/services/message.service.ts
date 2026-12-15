@@ -4,6 +4,7 @@ import * as conversationRepository from "../repositories/conversation.repository
 import * as messageRepository from "../repositories/message.repository";
 import * as notificationService from "./notification.service";
 import { publishUserEvent } from "../utils/userRealtimePublisher";
+import * as userBlockRepository from "../repositories/userBlock.repository";
 
 const ensureConversationExists = async (
   conversationId: string
@@ -58,6 +59,23 @@ export const sendMessage = async (
     senderId
   );
 
+  const recipient = conversation.participants.find(
+    (participant) => participant.userId !== senderId
+  );
+
+  if (recipient) {
+    const block = await userBlockRepository.findBlockBetweenUsers(
+      senderId,
+      recipient.userId
+    );
+
+    if (block) {
+      throw new AppError(
+        "You cannot send messages to this user.",
+        403
+      );
+    }
+  }
   const message =
     await messageRepository.createMessageAndUpdateLastMessageAt({
       conversationId,
@@ -75,10 +93,6 @@ export const sendMessage = async (
   const sender = conversation.participants.find(
     (participant) => participant.userId === senderId
   )!.user;
-
-  const recipient = conversation.participants.find(
-    (participant) => participant.userId !== senderId
-  );
 
   if (recipient && conversation.product) {
     await notificationService.notifyMessage({

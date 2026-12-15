@@ -117,6 +117,8 @@ model User {
   submittedReports UserReport[] @relation("UserReportsSubmitted")
   receivedReports  UserReport[] @relation("UserReportsReceived")
   reviewedReports  UserReport[] @relation("UserReportsReviewed")
+  blocksCreated    UserBlock[]  @relation("UserBlocksCreated")
+  blocksReceived   UserBlock[]  @relation("UserBlocksReceived")
 }
 
 model Category {
@@ -454,4 +456,17 @@ model UserReport {
   @@index([reporterId])
   @@index([reportedUserId])
   @@index([status, createdAt])
+}
+
+model UserBlock {
+  id            String   @id @default(cuid())
+  blockerId     String
+  blockedUserId String
+  createdAt     DateTime @default(now())
+
+  blocker     User @relation("UserBlocksCreated", fields: [blockerId], references: [id], onDelete: Restrict)
+  blockedUser User @relation("UserBlocksReceived", fields: [blockedUserId], references: [id], onDelete: Restrict)
+
+  @@unique([blockerId, blockedUserId])
+  @@index([blockedUserId])
 }
