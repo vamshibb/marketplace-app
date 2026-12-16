@@ -4,6 +4,7 @@ import { Button } from "../../../shared/ui/Button";
 import {
   useAdminUserReportsQuery,
   useReviewUserReportMutation,
+  useUpdateAdminUserStatusMutation,
 } from "../hooks/useAdminUserReports";
 import type {
   AdminUserReport,
@@ -17,15 +18,34 @@ const formatUserName = (
 export const AdminUserReportsPage = () => {
   const reportsQuery = useAdminUserReportsQuery();
   const reviewReport = useReviewUserReportMutation();
+  const updateUserStatus = useUpdateAdminUserStatusMutation();
 
   const [reviewingId, setReviewingId] =
     useState<string | null>(null);
+  const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
+
+  const changeUserStatus = async (report: AdminUserReport) => {
+    const user = report.reportedUser;
+    if (updateUserStatus.isPending || reviewReport.isPending) return;
+    const nextStatus = user.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
+    const action = nextStatus === "SUSPENDED" ? "suspend" : "reactivate";
+    if (!window.confirm(`Are you sure you want to ${action} ${formatUserName(user)}?`)) return;
+
+    setUpdatingUserId(user.id);
+    try {
+      await updateUserStatus.mutateAsync({ userId: user.id, status: nextStatus });
+    } catch {
+      // Mutation hook displays the backend error.
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
 
   const review = async (
     reportId: string,
     status: UserReportReviewStatus,
   ) => {
-    if (reviewReport.isPending) return;
+    if (reviewReport.isPending || updateUserStatus.isPending) return;
 
     const action =
       status === "RESOLVED" ? "resolve" : "dismiss";
@@ -118,6 +138,9 @@ export const AdminUserReportsPage = () => {
             const mutationPending =
               reviewReport.isPending &&
               reviewingId === report.id;
+            const statusPending =
+              updateUserStatus.isPending &&
+              updatingUserId === report.reportedUser.id;
 
             return (
               <article
@@ -167,6 +190,14 @@ export const AdminUserReportsPage = () => {
                     <p className="text-xs text-slate-500">
                       {report.reportedUser.email}
                     </p>
+
+                    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                      report.reportedUser.status === "SUSPENDED"
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-emerald-50 text-emerald-700"
+                    }`}>
+                      {report.reportedUser.status}
+                    </span>
                   </div>
                 </div>
 
@@ -192,12 +223,22 @@ export const AdminUserReportsPage = () => {
                     ).toLocaleString()}
                   </time>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
                       size="sm"
                       variant="secondary"
-                      disabled={reviewReport.isPending}
+                      disabled={reviewReport.isPending || updateUserStatus.isPending}
+                      isLoading={statusPending}
+                      onClick={() => void changeUserStatus(report)}
+                    >
+                      {report.reportedUser.status === "SUSPENDED" ? "Reactivate user" : "Suspend user"}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={reviewReport.isPending || updateUserStatus.isPending}
                       isLoading={
                         mutationPending &&
                         reviewReport.variables?.request
@@ -217,7 +258,7 @@ export const AdminUserReportsPage = () => {
                       type="button"
                       size="sm"
                       variant="primary"
-                      disabled={reviewReport.isPending}
+                      disabled={reviewReport.isPending || updateUserStatus.isPending}
                       isLoading={
                         mutationPending &&
                         reviewReport.variables?.request

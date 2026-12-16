@@ -27,6 +27,7 @@ export interface AdminUserSummary {
   email: string;
   displayName: string | null;
   role: "USER" | "ADMIN";
+  status: "ACTIVE" | "SUSPENDED";
 }
 
 export interface AdminUserReport {

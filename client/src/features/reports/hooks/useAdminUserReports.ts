@@ -11,13 +11,51 @@ import toast from "react-hot-toast";
 import {
   getPendingUserReports,
   reviewUserReport,
+  updateAdminUserStatus,
 } from "../api/userReportApi";
 import type {
   AdminUserReport,
+  AdminUserSummary,
   ReviewUserReportRequest,
 } from "../types";
 
 const adminUserReportsKey = ["user-reports", "admin", "pending"] as const;
+
+export const useUpdateAdminUserStatusMutation = () => {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ userId, status }: {
+      userId: string;
+      status: AdminUserSummary["status"];
+    }) => updateAdminUserStatus(userId, status),
+
+    onSuccess: (user) => {
+      client.setQueryData<AdminUserReport[]>(
+        adminUserReportsKey,
+        (current) => current?.map((report) =>
+          report.reportedUser.id === user.id
+            ? { ...report, reportedUser: { ...report.reportedUser, status: user.status } }
+            : report,
+        ),
+      );
+      toast.success(user.status === "SUSPENDED" ? "User suspended." : "User reactivated.");
+    },
+
+    onError: (error) => {
+      const message: unknown = isAxiosError(error)
+        ? error.response?.data?.message
+        : undefined;
+      toast.error(
+        typeof message === "string"
+          ? message
+          : error instanceof Error
+            ? error.message
+            : "Unable to update user status.",
+      );
+    },
+  });
+};
 
 export const useAdminUserReportsQuery = () => {
   const client = useQueryClient();

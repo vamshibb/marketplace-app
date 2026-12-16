@@ -2,10 +2,23 @@ import { api } from "../../../shared/api/axios";
 import type { ApiResponse } from "../../../shared/types/api";
 import type {
   AdminUserReport,
+  AdminUserSummary,
   CreateUserReportRequest,
   ReviewUserReportRequest,
   UserReport,
 } from "../types";
+
+export const updateAdminUserStatus = async (
+  userId: string,
+  status: AdminUserSummary["status"],
+): Promise<AdminUserSummary> => {
+  const response = await api.patch<ApiResponse<AdminUserSummary>>(
+    `/admin/users/${encodeURIComponent(userId)}/status`,
+    { status },
+  );
+
+  return response.data.data;
+};
 
 export const createUserReport = async (
   request: CreateUserReportRequest,
