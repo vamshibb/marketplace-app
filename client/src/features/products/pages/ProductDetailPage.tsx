@@ -10,7 +10,7 @@ import { ProductDescription } from "../components/ProductDescription";
 import { ProductDetailGallery } from "../components/ProductDetailGallery";
 import { useDeleteProductMutation } from "../hooks/useDeleteProductMutation";
 import { useProductQuery } from "../hooks/useProductQuery";
-import { ReportUserButton } from "../../reports";
+import { UserSafetyActions } from "../../userSafety/components/UserSafetyActions";
 
 export const ProductDetailPage = () => {
   const { id } = useParams();
@@ -94,7 +94,7 @@ export const ProductDetailPage = () => {
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:[&>*]:h-[480px]">
           <ProductDetailGallery key={product.id} media={product.media} title={product.title} />
 
-          <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:min-h-0 lg:overflow-y-auto lg:[&>*]:shrink-0">
+          <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:min-h-0 lg:overflow-y-auto lg:[&>*]:shrink-0">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold wrap-anywhere text-blue-800">
@@ -137,8 +137,8 @@ export const ProductDetailPage = () => {
               </p>
             </div>
 
-            <dl className="space-y-2 border-t border-slate-200 pt-3 text-sm">
-              {product.listingType === "RENT" && <>
+            <div className="space-y-1 text-sm">
+              {product.listingType === "RENT" && <dl className="space-y-1">
                 <div className="flex justify-between gap-2"><dt className="text-slate-500">Quantity available</dt><dd className="text-slate-700">{product.quantityAvailable}</dd></div>
                 {product.rentalDepositUnitAmount != null &&
                   product.rentalDepositUnitAmount > 0 && (
@@ -151,25 +151,37 @@ export const ProductDetailPage = () => {
                   )}
                 {product.minRentalDays != null && <div className="flex justify-between gap-2"><dt className="text-slate-500">Minimum rental days</dt><dd className="text-slate-700">{product.minRentalDays}</dd></div>}
                 {product.maxRentalDays != null && <div className="flex justify-between gap-2"><dt className="text-slate-500">Maximum rental days</dt><dd className="text-slate-700">{product.maxRentalDays}</dd></div>}
-              </>}
-              <div className="space-y-1">
-                <dt className="flex items-center gap-2 font-medium text-slate-500"><UserRound className="size-4" aria-hidden="true" />Seller</dt>
-                <dd className="space-y-1 wrap-anywhere text-slate-700">
-                  <span>{product.seller.displayName ?? product.seller.email}</span>
-                  {showSellerReputation && <SellerReputationSummary reputation={sellerReputation} />}
-                </dd>
-              </div>
-              {hasListedDate && (
-                <div className="space-y-1">
-                  <dt className="flex items-center gap-2 font-medium text-slate-500"><CalendarDays className="size-4" aria-hidden="true" />Listed</dt>
-                  <dd className="text-slate-700">
-                    <time dateTime={product.createdAt}>
-                      {listedDate.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
-                    </time>
-                  </dd>
+              </dl>}
+              <dl className="grid grid-cols-2 items-start gap-x-2 gap-y-1 text-slate-700 sm:grid-cols-3">
+                <div className="col-span-2 min-w-0 sm:col-span-1">
+                  <dt className="flex items-center gap-1 font-medium text-slate-500"><UserRound className="size-4" aria-hidden="true" />Seller</dt>
+                  <dd className="wrap-anywhere">{product.seller.displayName ?? product.seller.email}</dd>
                 </div>
-              )}
-            </dl>
+                {hasListedDate && (
+                  <div className="sm:text-center">
+                    <dt className="flex items-center gap-1 font-medium text-slate-500 sm:justify-center"><CalendarDays className="size-4" aria-hidden="true" />Listed</dt>
+                    <dd>
+                      <time dateTime={product.createdAt}>
+                        {listedDate.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
+                      </time>
+                    </dd>
+                  </div>
+                )}
+                {!isOwner && (
+                  <div className="col-start-2 justify-self-end text-right sm:col-start-3">
+                    <dt className="font-medium text-slate-500">Safety</dt>
+                    <dd>
+                      <UserSafetyActions
+                        compact
+                        userId={product.sellerId}
+                        userLabel={product.seller.displayName ?? product.seller.email}
+                      />
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              {showSellerReputation && <SellerReputationSummary reputation={sellerReputation} />}
+            </div>
 
             <ProductDescription key={`${product.id}:${product.description}`} description={product.description} />
 
@@ -180,10 +192,6 @@ export const ProductDetailPage = () => {
                 </div>}
                 <ContactSellerButton productId={product.id} sellerId={product.sellerId} sellerLabel={product.seller.displayName ?? product.seller.email} />
                 <RequestOrderButton key={product.id} product={product} />
-                <ReportUserButton
-                  userId={product.sellerId}
-                  userLabel={product.seller.displayName ?? product.seller.email}
-                />
               </div>
             )}
 

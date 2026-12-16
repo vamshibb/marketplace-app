@@ -8,11 +8,13 @@ import { useRequireAuthentication } from "../../auth";
 interface ReportUserButtonProps {
     userId: string;
     userLabel?: string;
+    triggerVariant?: "button" | "menu";
 }
 
 export const ReportUserButton = ({
     userId,
     userLabel,
+    triggerVariant = "button",
 }: ReportUserButtonProps): ReactElement => {
     const [open, setOpen] = useState(false);
     const [reason, setReason] =
@@ -56,7 +58,11 @@ export const ReportUserButton = ({
 
                     setOpen(true);
                 }}
-                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-red-200 bg-red-50 px-4 text-sm font-semibold text-red-700 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                className={
+                    triggerVariant === "menu"
+                        ? "block w-full rounded px-3 py-2 text-left text-sm font-medium text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                        : "inline-flex min-h-11 items-center justify-center rounded-lg border border-red-200 bg-red-50 px-4 text-sm font-semibold text-red-700 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                }
             >
                 Report user
             </button>
