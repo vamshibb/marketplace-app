@@ -3,7 +3,7 @@ import { useState, type ReactElement } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { useCreateUserReportMutation } from "../hooks/useCreateUserReportMutation";
 import type { UserReportReason } from "../types";
-import { useRequireAuthentication } from "../../auth";
+import { useRequireActiveAccount, useRequireAuthentication } from "../../auth";
 
 interface ReportUserButtonProps {
     userId: string;
@@ -23,6 +23,7 @@ export const ReportUserButton = ({
 
     const reportUser = useCreateUserReportMutation();
     const requireAuthentication = useRequireAuthentication();
+    const requireActiveAccount = useRequireActiveAccount();
 
     const handleClose = () => {
         if (reportUser.isPending) return;
@@ -33,6 +34,7 @@ export const ReportUserButton = ({
     };
 
     const handleSubmit = () => {
+        if (!requireActiveAccount()) return;
         reportUser.mutate(
             {
                 reportedUserId: userId,
@@ -55,6 +57,7 @@ export const ReportUserButton = ({
                     if (!requireAuthentication()) {
                         return;
                     }
+                    if (!requireActiveAccount()) return;
 
                     setOpen(true);
                 }}

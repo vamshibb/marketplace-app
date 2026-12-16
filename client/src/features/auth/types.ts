@@ -14,6 +14,7 @@ export interface UserSummary {
   email: string;
   displayName: string | null;
   role: "USER" | "ADMIN";
+  status: "ACTIVE" | "SUSPENDED";
 }
 
 export interface AuthSession {

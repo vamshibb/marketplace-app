@@ -5,5 +5,6 @@ export { getCurrentUser } from "./api/authApi";
 export { authQueryKeys } from "./queryKeys";
 export { useLogout } from "./hooks/useLogout";
 export { useAuthenticationGuard } from "./hooks/useAuthenticationGuard";
+export { useRequireActiveAccount } from "./hooks/useRequireActiveAccount";
 export { AuthenticationGuardProvider } from "./components/AuthenticationGuardProvider";
 export { LOGIN_REQUIRED_MESSAGE, useRequireAuthentication } from "./hooks/useRequireAuthentication";

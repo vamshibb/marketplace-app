@@ -28,19 +28,21 @@ const updateErrorMessage = (error: unknown): string | undefined => {
 };
 
 // Remount only when the product/account changes, including mutation error state.
-const EditProductEditor = ({ product }: { product: ProductDetail }): ReactElement => {
+const EditProductEditor = ({ product, suspended }: { product: ProductDetail; suspended: boolean }): ReactElement => {
   const navigate = useNavigate();
   const update = useUpdateProductMutation();
   const media = useProductMediaMutation(product.id, update.isPending || isForbidden(update.error));
   const forbidden = isForbidden(update.error) || media.forbidden;
   const onSubmit = (values: ProductFormValues): void => {
-    if (update.isPending || media.isPending || forbidden) return;
+    if (update.isPending || media.isPending || forbidden || suspended) return;
     update.mutate({ id: product.id, request: values }, {
       onSuccess: () => navigate(`/products/${product.id}`),
     });
   };
 
-  return <ProductForm
+  return <>
+    {suspended && <p className="text-sm text-amber-800">You cannot edit listings while your account is suspended.</p>}
+    <ProductForm
     initialValues={{
       title: product.title, description: product.description, price: product.price,
       categoryId: product.categoryId ?? "", listingType: product.listingType,
@@ -50,14 +52,15 @@ const EditProductEditor = ({ product }: { product: ProductDetail }): ReactElemen
     }}
     onSubmit={onSubmit}
     isPending={update.isPending}
-    detailsDisabled={forbidden}
-    submitDisabled={forbidden || media.isPending}
-    mediaPanel={<ProductMediaManager media={product.media} mutation={media} disabled={update.isPending || forbidden} />}
+    detailsDisabled={forbidden || suspended}
+    submitDisabled={forbidden || media.isPending || suspended}
+    mediaPanel={<ProductMediaManager media={product.media} mutation={media} disabled={update.isPending || forbidden || suspended} />}
     submitLabel="Save changes"
     pendingLabel="Saving..."
     errorMessage={updateErrorMessage(update.error)}
     onCancel={() => navigate(`/products/${product.id}`)}
-  />;
+    />
+  </>;
 };
 
 export const EditProductPage = (): ReactElement => {
@@ -79,7 +82,7 @@ export const EditProductPage = (): ReactElement => {
   </div>;
   else if (product.isPending || user.isPending) content = <p role="status">Loading listing details...</p>;
   else if (product.data.sellerId !== user.data.id) content = <p role="alert">You can only edit listings you own.</p>;
-  else content = <EditProductEditor key={`${user.data.id}:${product.data.id}`} product={product.data} />;
+  else content = <EditProductEditor key={`${user.data.id}:${product.data.id}`} product={product.data} suspended={user.data.status === "SUSPENDED"} />;
 
   return <main className="space-y-5">
     <Link to="/my-products" className="inline-flex text-sm font-medium text-blue-600 hover:text-blue-800">&larr; Back to My Products</Link>

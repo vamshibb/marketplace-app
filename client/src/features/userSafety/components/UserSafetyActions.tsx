@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { ChevronDown } from "lucide-react";
 
-import { useAuthStore, useRequireAuthentication } from "../../auth";
+import { useAuthStore, useRequireActiveAccount, useRequireAuthentication } from "../../auth";
 import { ReportUserButton } from "../../reports";
 import {
   useBlockUserMutation,
@@ -53,6 +53,7 @@ export const UserSafetyActions = ({
 
   const isAuthenticated = useAuthStore((state) => Boolean(state.token));
   const requireAuthentication = useRequireAuthentication();
+  const requireActiveAccount = useRequireActiveAccount();
   const blockStatus = useUserBlockStatusQuery(userId, isAuthenticated);
 
   const blockUser =
@@ -67,7 +68,7 @@ export const UserSafetyActions = ({
     blockUser.isPending || unblockUser.isPending;
 
   const handleBlockToggle = async () => {
-    if (mutationPending || !requireAuthentication()) return;
+    if (mutationPending || !requireAuthentication() || !requireActiveAccount()) return;
 
     const label = userLabel ?? "this user";
     const prompt = isBlocked

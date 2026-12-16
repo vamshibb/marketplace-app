@@ -33,6 +33,7 @@ export const AccountPage = () => {
   }, [currentUser.data, reset]);
 
   const onSubmit = (values: AccountFormValues) => {
+    if (currentUser.data?.status === "SUSPENDED") return;
     updateProfile.mutate({
       displayName: values.displayName.trim(),
     });
@@ -45,6 +46,7 @@ export const AccountPage = () => {
   if (currentUser.isError || !currentUser.data) {
     return <p>Unable to load account.</p>;
   }
+  const suspended = currentUser.data.status === "SUSPENDED";
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-8">
@@ -73,6 +75,7 @@ export const AccountPage = () => {
             id="displayName"
             type="text"
             maxLength={100}
+            disabled={suspended}
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
             {...register("displayName", {
               required: "Display name is required.",
@@ -110,9 +113,13 @@ export const AccountPage = () => {
           />
         </div>
 
+        {suspended && (
+          <p className="text-sm text-amber-800">Profile changes are unavailable while your account is suspended.</p>
+        )}
+
         <Button
           type="submit"
-          disabled={updateProfile.isPending}
+          disabled={updateProfile.isPending || suspended}
         >
           {updateProfile.isPending ? "Saving..." : "Save changes"}
         </Button>
