@@ -8,6 +8,7 @@ import {
 
 import { authMiddleware }
   from "../middleware/authMiddleware";
+import { activeAccountMiddleware } from "../middleware/activeAccountMiddleware";
 import { validate } from "../middleware/validationMiddleware";
 import { productIdParamSchema } from "../validators/commonValidators";
 
@@ -19,12 +20,14 @@ router.get("/", getFavorites);
 
 router.post(
   "/:productId",
+  activeAccountMiddleware,
   validate(productIdParamSchema, "params"),
   addFavorite
 );
 
 router.delete(
   "/:productId",
+  activeAccountMiddleware,
   validate(productIdParamSchema, "params"),
   removeFavorite
 );

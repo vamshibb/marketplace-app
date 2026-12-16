@@ -92,14 +92,20 @@ enum UserRole {
   ADMIN
 }
 
+enum UserAccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
 model User {
-  id          String   @id @default(cuid())
-  email       String   @unique
+  id          String            @id @default(cuid())
+  email       String            @unique
   displayName String?
   password    String
-  role        UserRole @default(USER)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  role        UserRole          @default(USER)
+  status      UserAccountStatus @default(ACTIVE)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 
   favorites                Favorite[]
   products                 Product[]

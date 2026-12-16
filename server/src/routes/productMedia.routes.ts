@@ -11,6 +11,7 @@ import {
   MEDIA_LIMITS,
 } from "../constants/media.constants";
 import { authMiddleware } from "../middleware/authMiddleware";
+import { activeAccountMiddleware } from "../middleware/activeAccountMiddleware";
 import { upload } from "../middleware/upload.middleware";
 import { validate } from "../middleware/validationMiddleware";
 import { reorderProductMediaSchema, validateProductMedia } from "../validators/productMedia.validator";
@@ -30,6 +31,7 @@ router.get(
 router.post(
   "/:productId/media",
   authMiddleware,
+  activeAccountMiddleware,
   validate(productIdParamSchema, "params"),
   upload.array(
     MEDIA_FIELD_NAME,
@@ -42,6 +44,7 @@ router.post(
 router.delete(
   "/:productId/media/:mediaId",
   authMiddleware,
+  activeAccountMiddleware,
   validate(productIdParamSchema, "params"),
   validate(mediaIdParamSchema, "params"),
   deleteProductMedia
@@ -50,6 +53,7 @@ router.delete(
 router.patch(
   "/:productId/media/order",
   authMiddleware,
+  activeAccountMiddleware,
   validate(productIdParamSchema, "params"),
   validate(reorderProductMediaSchema),
   reorderProductMedia

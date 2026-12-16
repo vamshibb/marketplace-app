@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import * as messageController from "../controllers/message.controller";
 import { authMiddleware } from "../middleware/authMiddleware";
+import { activeAccountMiddleware } from "../middleware/activeAccountMiddleware";
 import { validate } from "../middleware/validationMiddleware";
 import {
   getConversationMessagesParamsSchema,
@@ -13,6 +14,7 @@ const router = Router();
 router.post(
   "/conversations/:conversationId/messages",
   authMiddleware,
+  activeAccountMiddleware,
   validate(getConversationMessagesParamsSchema, "params"),
   validate(sendMessageSchema),
   messageController.sendMessage

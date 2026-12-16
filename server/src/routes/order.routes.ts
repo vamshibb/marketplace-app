@@ -3,6 +3,7 @@ import * as rentalDisputeController from "../controllers/rentalDispute.controlle
 
 import * as orderController from "../controllers/order.controller";
 import { authMiddleware } from "../middleware/authMiddleware";
+import { activeAccountMiddleware } from "../middleware/activeAccountMiddleware";
 import { validate } from "../middleware/validationMiddleware";
 import {
   createOrderBodySchema,
@@ -20,14 +21,17 @@ router.get("/orders/:orderId/reviews/status", authMiddleware,
   validate(orderParamsSchema, "params"), getOrderReviewStatus);
 
 router.post("/orders/:orderId/reviews/product", authMiddleware,
+  activeAccountMiddleware,
   validate(orderParamsSchema, "params"), validate(createReviewSchema), createReview);
 router.post("/orders/:orderId/reviews/user", authMiddleware,
+  activeAccountMiddleware,
   validate(orderParamsSchema, "params"), validate(createReviewSchema), createUserReview);
 
 
 router.post(
   "/orders/products/:productId",
   authMiddleware,
+  activeAccountMiddleware,
   validate(productOrderParamsSchema, "params"),
   validate(createOrderBodySchema, "body"),
   orderController.createOrder
@@ -55,6 +59,7 @@ router.get(
 router.patch(
   "/orders/:orderId/accept",
   authMiddleware,
+  activeAccountMiddleware,
   validate(orderParamsSchema, "params"),
   orderController.acceptOrder
 );
@@ -62,6 +67,7 @@ router.patch(
 router.patch(
   "/orders/:orderId/reject",
   authMiddleware,
+  activeAccountMiddleware,
   validate(orderParamsSchema, "params"),
   orderController.rejectOrder
 );
@@ -69,6 +75,7 @@ router.patch(
 router.patch(
   "/orders/:orderId/cancel",
   authMiddleware,
+  activeAccountMiddleware,
   validate(orderParamsSchema, "params"),
   orderController.cancelOrder
 );
@@ -76,6 +83,7 @@ router.patch(
 router.patch(
   "/orders/:orderId/complete",
   authMiddleware,
+  activeAccountMiddleware,
   validate(orderParamsSchema, "params"),
   orderController.completeOrder
 );
@@ -83,6 +91,7 @@ router.patch(
 router.patch(
   "/orders/:orderId/start",
   authMiddleware,
+  activeAccountMiddleware,
   validate(orderParamsSchema, "params"),
   orderController.startRental
 );
@@ -90,6 +99,7 @@ router.patch(
 router.patch(
   "/orders/:orderId/return",
   authMiddleware,
+  activeAccountMiddleware,
   validate(orderParamsSchema, "params"),
   orderController.returnRental
 );
@@ -97,6 +107,7 @@ router.patch(
 router.patch(
   "/orders/:orderId/confirm-return",
   authMiddleware,
+  activeAccountMiddleware,
   validate(orderParamsSchema, "params"),
   orderController.confirmRentalReturn
 );
@@ -104,6 +115,7 @@ router.patch(
 router.post(
   "/orders/:orderId/dispute",
   authMiddleware,
+  activeAccountMiddleware,
   validate(orderParamsSchema, "params"),
   rentalDisputeController.openDispute
 );
@@ -118,6 +130,7 @@ router.get(
 router.patch(
   "/orders/:orderId/dispute/cancel",
   authMiddleware,
+  activeAccountMiddleware,
   validate(orderParamsSchema, "params"),
   rentalDisputeController.cancelDispute
 );

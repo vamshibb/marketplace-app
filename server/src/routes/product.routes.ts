@@ -14,6 +14,7 @@ import {
 import {
   authMiddleware,
 } from "../middleware/authMiddleware";
+import { activeAccountMiddleware } from "../middleware/activeAccountMiddleware";
 
 import { validate } from "../middleware/validationMiddleware";
 
@@ -33,10 +34,12 @@ import { availabilityQuerySchema } from "../validators/availability.validator";
 const router = Router();
 
 router.post("/:productId/availability-blocks", authMiddleware,
+  activeAccountMiddleware,
   validate(productIdParamSchema, "params"), validate(createAvailabilityBlockSchema), availabilityBlocks.createBlock);
 router.get("/:productId/availability-blocks", authMiddleware,
   validate(productIdParamSchema, "params"), availabilityBlocks.getBlocks);
 router.delete("/:productId/availability-blocks/:blockId", authMiddleware,
+  activeAccountMiddleware,
   validate(availabilityBlockParamsSchema, "params"), availabilityBlocks.deleteBlock);
 
 
@@ -84,6 +87,7 @@ router.get(
 router.post(
   "/",
   authMiddleware,
+  activeAccountMiddleware,
   upload.single("image"),
   validate(createProductSchema),
   createProduct
@@ -92,6 +96,7 @@ router.post(
 router.put(
   "/:id",
   authMiddleware,
+  activeAccountMiddleware,
   validate(productIdParamSchema, "params"),
   validate(updateProductSchema),
   updateProduct
@@ -100,6 +105,7 @@ router.put(
 router.delete(
   "/:id",
   authMiddleware,
+  activeAccountMiddleware,
   validate(productIdParamSchema, "params"),
   deleteProduct
 );

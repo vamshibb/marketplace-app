@@ -1,10 +1,14 @@
-import type { UserRole } from "../generated/prisma";
+import type {
+  UserAccountStatus,
+  UserRole,
+} from "../generated/prisma";
 
 export type UserSummary = {
   id: string;
   email: string;
   displayName: string | null;
   role: UserRole;
+  status: UserAccountStatus;
 };
 
 export const toUserSummary = (user: UserSummary) => ({
@@ -12,6 +16,7 @@ export const toUserSummary = (user: UserSummary) => ({
   email: user.email,
   displayName: user.displayName,
   role: user.role,
+  status: user.status,
 });
 
 export type PublicUserSummary = {

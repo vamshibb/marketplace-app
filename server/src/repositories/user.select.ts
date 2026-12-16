@@ -5,6 +5,7 @@ export const userSummarySelect = {
   email: true,
   displayName: true,
   role: true,
+  status: true,
 } satisfies Prisma.UserSelect;
 
 export const publicUserSelect = {
