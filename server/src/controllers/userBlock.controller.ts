@@ -50,3 +50,23 @@ export const unblockUser = async (
     next(error);
   }
 };
+
+export const getUserBlockStatus = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const result =
+      await userBlockService.getUserBlockStatus(
+        req.user!.id,
+        req.params.userId
+      );
+
+    return res.json(
+      successResponse(result)
+    );
+  } catch (error) {
+    next(error);
+  }
+};

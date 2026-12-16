@@ -67,3 +67,29 @@ export const unblockUser = async (
     blockedUserId,
   };
 };
+
+export const getUserBlockStatus = async (
+  currentUserId: string,
+  targetUserId: string
+) => {
+  if (currentUserId === targetUserId) {
+    return {
+      blockedByMe: false,
+      blockedMe: false,
+      messagingBlocked: false,
+    };
+  }
+
+  const [outgoing, incoming] = await Promise.all([
+    userBlockRepository.findUserBlock(currentUserId, targetUserId),
+    userBlockRepository.findUserBlock(targetUserId, currentUserId),
+  ]);
+  const blockedByMe = Boolean(outgoing);
+  const blockedMe = Boolean(incoming);
+
+  return {
+    blockedByMe,
+    blockedMe,
+    messagingBlocked: blockedByMe || blockedMe,
+  };
+};
