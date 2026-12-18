@@ -15,6 +15,10 @@ export interface ProductFormInitialValues extends ListingSettings {
   description: string;
   price: number | undefined;
   categoryId: string;
+  city: string;
+  region: string;
+  country: string;
+  postalCode?: string | null;
 }
 
 interface ProductFormProps {
@@ -56,13 +60,13 @@ export const ProductForm = ({
     defaultValues: initialValues,
   });
   const listingType = useWatch({ control, name: "listingType" });
-  const { title, description, price, categoryId, listingType: initialListingType,
+  const { title, description, price, categoryId, city, region, country, postalCode, listingType: initialListingType,
     quantityAvailable, minRentalDays, maxRentalDays, rentalDepositUnitAmount } = initialValues;
 
   useEffect(() => {
-    reset({ title, description, price, categoryId, listingType: initialListingType,
+    reset({ title, description, price, categoryId, city, region, country, postalCode, listingType: initialListingType,
       quantityAvailable, minRentalDays, maxRentalDays, rentalDepositUnitAmount });
-  }, [title, description, price, categoryId, initialListingType,
+  }, [title, description, price, categoryId, city, region, country, postalCode, initialListingType,
     quantityAvailable, minRentalDays, maxRentalDays, rentalDepositUnitAmount, reset]);
 
   return (
@@ -220,6 +224,32 @@ export const ProductForm = ({
             </p>
           )}
         </div>
+
+        <section aria-labelledby="location-heading" className="space-y-3 border-t border-slate-200 pt-4">
+          <h3 id="location-heading" className="text-base font-semibold text-slate-900">Location</h3>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {(["city", "region", "country", "postalCode"] as const).map((name) => (
+              <div key={name}>
+                <label htmlFor={name}>{
+                  name === "city" ? "City" :
+                  name === "region" ? "Region / Province / State" :
+                  name === "country" ? "Country" : "Postal code (optional)"
+                }</label>
+                <input
+                  id={name}
+                  type="text"
+                  maxLength={name === "postalCode" ? 20 : 100}
+                  aria-invalid={Boolean(errors[name])}
+                  aria-describedby={errors[name] ? `${name}-error` : undefined}
+                  {...register(name, name === "postalCode" ? {
+                    setValueAs: (value: string) => value === "" ? null : value,
+                  } : undefined)}
+                />
+                {errors[name] && <p id={`${name}-error`} role="alert">{errors[name]?.message}</p>}
+              </div>
+            ))}
+          </div>
+        </section>
 
         </fieldset>
         {mediaPanel}

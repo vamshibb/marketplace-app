@@ -46,6 +46,8 @@ const EditProductEditor = ({ product, suspended }: { product: ProductDetail; sus
     initialValues={{
       title: product.title, description: product.description, price: product.price,
       categoryId: product.categoryId ?? "", listingType: product.listingType,
+      city: product.city ?? "", region: product.region ?? "",
+      country: product.country ?? "", postalCode: product.postalCode ?? null,
       quantityAvailable: product.quantityAvailable,
       minRentalDays: product.minRentalDays ?? null, maxRentalDays: product.maxRentalDays ?? null,
       rentalDepositUnitAmount: product.rentalDepositUnitAmount ?? null,

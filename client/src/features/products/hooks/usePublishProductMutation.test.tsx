@@ -10,7 +10,7 @@ it("reports Create upload progress and stays pending until upload processing com
     .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   const { result } = renderHook(() => usePublishProductMutation(), { wrapper: queryWrapper(createTestQueryClient()) });
   act(() => result.current.mutate({
-    values: { title: "Camera", description: "A camera", price: 20, categoryId: "electronics", listingType: "SALE", quantityAvailable: 1 },
+    values: { title: "Camera", description: "A camera", price: 20, categoryId: "electronics", listingType: "SALE", quantityAvailable: 1, city: "Toronto", region: "Ontario", country: "Canada" },
     files: [new File(["photo"], "photo.png", { type: "image/png" })],
   }));
   await waitFor(() => expect(result.current.uploading).toBe(true));
@@ -33,7 +33,7 @@ it.each(["unreachable", "partial"])("blocks duplicate uploads while prior saved 
   else get.mockResolvedValue({ data: { data: { media: [{ id: "first" }] } } });
   const { result } = renderHook(() => usePublishProductMutation(), { wrapper: queryWrapper(createTestQueryClient()) });
   const request = {
-    values: { title: "Camera", description: "A camera in good condition", price: 20, categoryId: "electronics", listingType: "SALE" as const, quantityAvailable: 1 },
+    values: { title: "Camera", description: "A camera in good condition", price: 20, categoryId: "electronics", listingType: "SALE" as const, quantityAvailable: 1, city: "Toronto", region: "Ontario", country: "Canada" },
     files: [new File(["1"], "1.png", { type: "image/png" }), new File(["2"], "2.png", { type: "image/png" })],
   };
   act(() => result.current.mutate(request));

@@ -24,6 +24,10 @@ export const productSchema = z.object({
   })
     .positive("Price must be a positive number"),
   categoryId: z.string().trim().min(1, "Category ID is required"),
+  city: z.string().trim().min(1, "City is required").max(100, "City must be 100 characters or fewer"),
+  region: z.string().trim().min(1, "Region / Province / State is required").max(100, "Region must be 100 characters or fewer"),
+  country: z.string().trim().min(1, "Country is required").max(100, "Country must be 100 characters or fewer"),
+  postalCode: z.string().trim().max(20, "Postal code must be 20 characters or fewer").nullable().optional(),
 }).superRefine((values, context) => {
   if (values.listingType === "RENT" && values.minRentalDays != null && values.maxRentalDays != null && values.maxRentalDays < values.minRentalDays) {
     context.addIssue({ code: "custom", path: ["maxRentalDays"], message: "Maximum rental days must be at least the minimum" });

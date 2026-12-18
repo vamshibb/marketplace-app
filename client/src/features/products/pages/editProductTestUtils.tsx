@@ -12,6 +12,7 @@ import { EditProductPage } from "./EditProductPage";
 export const owner = { id: "owner", email: "owner@example.test", displayName: "Owner" , role: "USER" as const, status: "ACTIVE" as const };
 export const product: ProductDetail = {
   id: "camera", title: "Camera", description: "A camera in good condition", price: 20,
+  city: "Toronto", region: "Ontario", country: "Canada", postalCode: null, latitude: null, longitude: null,
   sellerId: owner.id, seller: owner, categoryId: "electronics",
   category: { id: "electronics", name: "Electronics", slug: "electronics" },
   listingType: "RENT", quantityAvailable: 3, minRentalDays: 1, maxRentalDays: 7,

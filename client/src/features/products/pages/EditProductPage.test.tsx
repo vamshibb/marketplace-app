@@ -112,6 +112,7 @@ it("saves all fields, shows pending state, and refreshes product/list/availabili
   expect(put).toHaveBeenCalledExactlyOnceWith("/products/camera", {
     title: "Updated camera", description: "Updated listing description", price: 35, categoryId: "tools",
     listingType: "RENT", quantityAvailable: 4, minRentalDays: 2, maxRentalDays: 14,
+    rentalDepositUnitAmount: null, city: "Toronto", region: "Ontario", country: "Canada", postalCode: null,
   });
   await act(async () => { finishSave({ data: { data: product } }); });
   await screen.findByText("Saved listing");

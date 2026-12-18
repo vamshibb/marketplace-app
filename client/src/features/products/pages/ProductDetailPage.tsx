@@ -1,4 +1,4 @@
-import { CalendarDays, UserRound } from "lucide-react";
+import { CalendarDays, MapPin, UserRound } from "lucide-react";
 import { ContactSellerButton } from "../../messaging";
 import { RequestOrderButton } from "../../orders";
 import { ProductReviews, SellerReputationSummary, SellerReviews, useUserReputationQuery } from "../../reviews";
@@ -54,6 +54,13 @@ export const ProductDetailPage = () => {
   }
 
   const product = productQuery.data;
+  const productLocation = [
+    product.city,
+    product.region,
+    product.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
   const isOwner = isAuthenticated && currentUser?.id === product.sellerId;
   const listedDate = product.createdAt ? new Date(product.createdAt) : null;
   const hasListedDate = listedDate !== null && !Number.isNaN(listedDate.getTime());
@@ -152,29 +159,55 @@ export const ProductDetailPage = () => {
                 {product.minRentalDays != null && <div className="flex justify-between gap-2"><dt className="text-slate-500">Minimum rental days</dt><dd className="text-slate-700">{product.minRentalDays}</dd></div>}
                 {product.maxRentalDays != null && <div className="flex justify-between gap-2"><dt className="text-slate-500">Maximum rental days</dt><dd className="text-slate-700">{product.maxRentalDays}</dd></div>}
               </dl>}
-              <dl className="grid grid-cols-2 items-start gap-x-2 gap-y-1 text-slate-700 sm:grid-cols-3">
-                <div className="col-span-2 min-w-0 sm:col-span-1">
-                  <dt className="flex items-center gap-1 font-medium text-slate-500"><UserRound className="size-4" aria-hidden="true" />Seller</dt>
-                  <dd className="wrap-anywhere">{product.seller.displayName ?? product.seller.email}</dd>
+              <dl className="grid grid-cols-2 items-start gap-x-4 gap-y-3 text-slate-700 sm:grid-cols-4">
+                <div className="min-w-0">
+                  <dt className="flex items-center gap-1 font-medium text-slate-500">
+                    <UserRound className="size-4" aria-hidden="true" />
+                    Seller
+                  </dt>
+                  <dd className="wrap-anywhere">
+                    {product.seller.displayName ?? product.seller.email}
+                  </dd>
                 </div>
+
                 {hasListedDate && (
-                  <div className="sm:text-center">
-                    <dt className="flex items-center gap-1 font-medium text-slate-500 sm:justify-center"><CalendarDays className="size-4" aria-hidden="true" />Listed</dt>
+                  <div>
+                    <dt className="flex items-center gap-1 font-medium text-slate-500">
+                      <CalendarDays className="size-4" aria-hidden="true" />
+                      Listed
+                    </dt>
                     <dd>
                       <time dateTime={product.createdAt}>
-                        {listedDate.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
+                        {listedDate.toLocaleDateString(undefined, {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        })}
                       </time>
                     </dd>
                   </div>
                 )}
+
+                <div className="min-w-0">
+                  <dt className="flex items-center gap-1 font-medium text-slate-500">
+                    <MapPin className="size-4" aria-hidden="true" />
+                    Location
+                  </dt>
+                  <dd className="wrap-anywhere">
+                    {productLocation || "Location not provided"}
+                  </dd>
+                </div>
+
                 {!isOwner && (
-                  <div className="col-start-2 justify-self-end text-right sm:col-start-3">
+                  <div className="justify-self-end text-right">
                     <dt className="font-medium text-slate-500">Safety</dt>
                     <dd>
                       <UserSafetyActions
                         compact
                         userId={product.sellerId}
-                        userLabel={product.seller.displayName ?? product.seller.email}
+                        userLabel={
+                          product.seller.displayName ?? product.seller.email
+                        }
                       />
                     </dd>
                   </div>

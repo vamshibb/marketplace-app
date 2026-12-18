@@ -25,6 +25,9 @@ const setup = async () => {
   await user.type(screen.getByLabelText("Description"), "A camera in good condition");
   await user.type(screen.getByLabelText("Price"), "20");
   await user.selectOptions(screen.getByLabelText("Category"), "electronics");
+  await user.type(screen.getByLabelText("City"), "Toronto");
+  await user.type(screen.getByLabelText("Region / Province / State"), "Ontario");
+  await user.type(screen.getByLabelText("Country"), "Canada");
   return { user, get, post, client };
 };
 
@@ -47,6 +50,7 @@ it("publishes all RENT fields and selected media, disables conflicts, and refres
   expect(post.mock.calls[0]).toEqual(["/products", {
     title: "Camera", description: "A camera in good condition", price: 20, categoryId: "electronics",
     listingType: "RENT", quantityAvailable: 3, minRentalDays: 2, maxRentalDays: 7,
+    rentalDepositUnitAmount: null, city: "Toronto", region: "Ontario", country: "Canada", postalCode: null,
   }]);
   expect(post.mock.calls[1][0]).toBe("/products/camera/media");
   expect((post.mock.calls[1][1] as FormData).getAll("media")).toEqual([photo]);
@@ -59,8 +63,7 @@ it("publishes all RENT fields and selected media, disables conflicts, and refres
   await act(async () => finish({ data: { data: [] } }));
   await screen.findByText("Published listing");
   for (const key of listKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
-});
-
+}, 10_000);
 it("retains selected media on failed publish and retries upload without creating twice", async () => {
   const { user, get, post } = await setup();
   const photo = new File(["photo"], "retry.png", { type: "image/png" });

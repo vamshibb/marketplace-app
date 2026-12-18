@@ -39,6 +39,12 @@ export interface ProductSummary extends ListingSettings {
   title: string;
   description: string;
   price: number;
+  city: string | null;
+  region: string | null;
+  country: string | null;
+  postalCode: string | null;
+  latitude: number | null;
+  longitude: number | null;
   sellerId: string;
   categoryId: string | null;
   createdAt: string;
@@ -59,6 +65,10 @@ export interface ProductFormRequest extends ListingSettings {
   description: string;
   price: number;
   categoryId: string;
+  city: string;
+  region: string;
+  country: string;
+  postalCode?: string | null;
 }
 
 export type ProductSort =
