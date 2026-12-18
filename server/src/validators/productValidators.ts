@@ -5,6 +5,12 @@ const productFields =
     title: z.string().min(3),
     description: z.string().min(5),
     price: z.coerce.number().positive(),
+    city: z.string().trim().min(1).max(100),
+    region: z.string().trim().min(1).max(100),
+    country: z.string().trim().min(1).max(100),
+    postalCode: z.string().trim().max(20).nullable().optional(),
+    latitude: z.coerce.number().min(-90).max(90).nullable().optional(),
+    longitude: z.coerce.number().min(-180).max(180).nullable().optional(),
 
     rentalDepositUnitAmount:
       z.coerce

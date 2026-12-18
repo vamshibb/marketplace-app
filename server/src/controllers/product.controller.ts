@@ -23,6 +23,12 @@ export const createProduct = async (
       minRentalDays,
       maxRentalDays,
       rentalDepositUnitAmount,
+      city,
+      region,
+      country,
+      postalCode,
+      latitude,
+      longitude,
     } = req.body;
 
     const product = await productService.createProduct({
@@ -36,6 +42,12 @@ export const createProduct = async (
       minRentalDays,
       maxRentalDays,
       rentalDepositUnitAmount,
+      city,
+      region,
+      country,
+      postalCode,
+      latitude,
+      longitude,
     });
 
     return res

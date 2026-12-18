@@ -162,6 +162,12 @@ model Product {
   quantityAvailable       Int         @default(1)
   minRentalDays           Int?
   maxRentalDays           Int?
+  city                    String?
+  region                  String?
+  country                 String?
+  postalCode              String?
+  latitude                Float?
+  longitude               Float?
 
   sellerId   String
   categoryId String?
