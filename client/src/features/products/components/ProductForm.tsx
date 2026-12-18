@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import type { ListingSettings } from "../types";
 
@@ -19,6 +19,8 @@ export interface ProductFormInitialValues extends ListingSettings {
   region: string;
   country: string;
   postalCode?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 interface ProductFormProps {
@@ -47,12 +49,16 @@ export const ProductForm = ({
   submitDisabled = false,
 }: ProductFormProps) => {
   const categoriesQuery = useCategoriesQuery();
+  const [locating, setLocating] = useState(false);
+  const [locationMessage, setLocationMessage] = useState<"success" | "error" | null>(null);
+  const locationRequestId = useRef(0);
   const {
     register,
     handleSubmit,
     reset,
     control,
     setValue,
+    getValues,
     clearErrors,
     formState: { errors },
   } = useForm<ProductFormValues>({
@@ -60,14 +66,67 @@ export const ProductForm = ({
     defaultValues: initialValues,
   });
   const listingType = useWatch({ control, name: "listingType" });
-  const { title, description, price, categoryId, city, region, country, postalCode, listingType: initialListingType,
+  const latitudeValue = useWatch({ control, name: "latitude" });
+  const longitudeValue = useWatch({ control, name: "longitude" });
+  const { title, description, price, categoryId, city, region, country, postalCode, latitude, longitude, listingType: initialListingType,
     quantityAvailable, minRentalDays, maxRentalDays, rentalDepositUnitAmount } = initialValues;
 
   useEffect(() => {
-    reset({ title, description, price, categoryId, city, region, country, postalCode, listingType: initialListingType,
+    reset({ title, description, price, categoryId, city, region, country, postalCode, latitude, longitude, listingType: initialListingType,
       quantityAvailable, minRentalDays, maxRentalDays, rentalDepositUnitAmount });
-  }, [title, description, price, categoryId, city, region, country, postalCode, initialListingType,
+  }, [title, description, price, categoryId, city, region, country, postalCode, latitude, longitude, initialListingType,
     quantityAvailable, minRentalDays, maxRentalDays, rentalDepositUnitAmount, reset]);
+
+  useEffect(() => () => { locationRequestId.current += 1; }, []);
+
+  const clearCoordinates = useCallback(() => {
+    locationRequestId.current += 1;
+    setLocating(false);
+    setLocationMessage(null);
+    if (getValues("latitude") != null || getValues("longitude") != null) {
+      setValue("latitude", null, { shouldDirty: true });
+      setValue("longitude", null, { shouldDirty: true });
+    }
+  }, [getValues, setValue]);
+  const locationRegistrations = {
+    city: register("city"),
+    region: register("region"),
+    country: register("country"),
+    postalCode: register("postalCode", {
+      setValueAs: (value: string) => value === "" ? null : value,
+    }),
+  };
+
+  const useCurrentLocation = () => {
+    const geolocation = navigator.geolocation;
+    if (!geolocation) {
+      setLocationMessage("error");
+      return;
+    }
+    const requestId = ++locationRequestId.current;
+    setLocating(true);
+    setLocationMessage(null);
+    try {
+      geolocation.getCurrentPosition(
+        ({ coords }) => {
+          if (requestId !== locationRequestId.current) return;
+          setValue("latitude", coords.latitude, { shouldDirty: true });
+          setValue("longitude", coords.longitude, { shouldDirty: true });
+          setLocating(false);
+          setLocationMessage("success");
+        },
+        () => {
+          if (requestId !== locationRequestId.current) return;
+          setLocating(false);
+          setLocationMessage("error");
+        },
+      );
+    } catch {
+      if (requestId !== locationRequestId.current) return;
+      setLocating(false);
+      setLocationMessage("error");
+    }
+  };
 
   return (
     <>
@@ -241,14 +300,31 @@ export const ProductForm = ({
                   maxLength={name === "postalCode" ? 20 : 100}
                   aria-invalid={Boolean(errors[name])}
                   aria-describedby={errors[name] ? `${name}-error` : undefined}
-                  {...register(name, name === "postalCode" ? {
-                    setValueAs: (value: string) => value === "" ? null : value,
-                  } : undefined)}
+                  {...locationRegistrations[name]}
+                  onChange={(event) => {
+                    void locationRegistrations[name].onChange(event);
+                    if (name !== "postalCode") clearCoordinates();
+                  }}
                 />
                 {errors[name] && <p id={`${name}-error`} role="alert">{errors[name]?.message}</p>}
               </div>
             ))}
           </div>
+          <p className="text-sm text-slate-600">Only use this if the item is physically located at your current device location.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" disabled={locating} onClick={useCurrentLocation}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:cursor-wait disabled:opacity-50">
+              {locating ? "Getting location..." : "Use this device location"}
+            </button>
+            {latitudeValue != null && longitudeValue != null && (
+              <button type="button" onClick={clearCoordinates}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600">
+                Remove precise location
+              </button>
+            )}
+          </div>
+          {locationMessage === "success" && <p role="status" className="text-sm text-emerald-700">Device location added for nearby discovery.</p>}
+          {locationMessage === "error" && <p role="status" className="text-sm text-slate-600">Couldn't access your location. You can still publish using the location fields above.</p>}
         </section>
 
         </fieldset>

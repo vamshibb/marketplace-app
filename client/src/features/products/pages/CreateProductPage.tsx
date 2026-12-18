@@ -10,6 +10,7 @@ import type { ProductFormValues } from "../schemas/productSchema";
 const initialValues: ProductFormInitialValues = {
   title: "", description: "", price: undefined, categoryId: "",
   city: "", region: "", country: "", postalCode: null,
+  latitude: null, longitude: null,
   listingType: "SALE", quantityAvailable: 1, minRentalDays: null, maxRentalDays: null, rentalDepositUnitAmount: null,
 };
 

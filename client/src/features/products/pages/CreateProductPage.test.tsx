@@ -51,6 +51,7 @@ it("publishes all RENT fields and selected media, disables conflicts, and refres
     title: "Camera", description: "A camera in good condition", price: 20, categoryId: "electronics",
     listingType: "RENT", quantityAvailable: 3, minRentalDays: 2, maxRentalDays: 7,
     rentalDepositUnitAmount: null, city: "Toronto", region: "Ontario", country: "Canada", postalCode: null,
+    latitude: null, longitude: null,
   }]);
   expect(post.mock.calls[1][0]).toBe("/products/camera/media");
   expect((post.mock.calls[1][1] as FormData).getAll("media")).toEqual([photo]);

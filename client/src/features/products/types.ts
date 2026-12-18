@@ -69,6 +69,8 @@ export interface ProductFormRequest extends ListingSettings {
   region: string;
   country: string;
   postalCode?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export type ProductSort =

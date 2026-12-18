@@ -48,6 +48,7 @@ const EditProductEditor = ({ product, suspended }: { product: ProductDetail; sus
       categoryId: product.categoryId ?? "", listingType: product.listingType,
       city: product.city ?? "", region: product.region ?? "",
       country: product.country ?? "", postalCode: product.postalCode ?? null,
+      latitude: product.latitude ?? null, longitude: product.longitude ?? null,
       quantityAvailable: product.quantityAvailable,
       minRentalDays: product.minRentalDays ?? null, maxRentalDays: product.maxRentalDays ?? null,
       rentalDepositUnitAmount: product.rentalDepositUnitAmount ?? null,
