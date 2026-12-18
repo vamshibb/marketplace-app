@@ -56,6 +56,9 @@ export const updateProductSchema = productFields.partial();
 export const getProductsQuerySchema = z.object({
   search: z.string().trim().min(1).optional(),
   categoryId: z.string().trim().min(1).optional(),
+  city: z.string().trim().min(1).max(100).optional(),
+  region: z.string().trim().min(1).max(100).optional(),
+  country: z.string().trim().min(1).max(100).optional(),
   minPrice: z.coerce.number().nonnegative().optional(),
   maxPrice: z.coerce.number().nonnegative().optional(),
   sort: z.enum([

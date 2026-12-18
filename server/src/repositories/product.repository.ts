@@ -27,6 +27,9 @@ export interface ProductFilters {
   limit: number;
   search?: string;
   categoryId?: string;
+  city?: string;
+  region?: string;
+  country?: string;
   minPrice?: number;
   maxPrice?: number;
   sort?: string;
@@ -60,6 +63,16 @@ export const findProducts = async (
 
   if (filters.categoryId) {
     where.categoryId = filters.categoryId;
+  }
+
+  if (filters.city) {
+    where.city = { equals: filters.city, mode: "insensitive" };
+  }
+  if (filters.region) {
+    where.region = { equals: filters.region, mode: "insensitive" };
+  }
+  if (filters.country) {
+    where.country = { equals: filters.country, mode: "insensitive" };
   }
 
   if (

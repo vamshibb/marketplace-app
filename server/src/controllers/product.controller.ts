@@ -76,6 +76,9 @@ const getProductFilters = (req: Request) => {
     req.query.search?.toString().trim();
   const categoryId =
     req.query.categoryId?.toString().trim();
+  const city = req.query.city?.toString().trim();
+  const region = req.query.region?.toString().trim();
+  const country = req.query.country?.toString().trim();
   const minPrice = req.query.minPrice !== undefined
     ? Number(req.query.minPrice)
     : undefined;
@@ -89,6 +92,9 @@ const getProductFilters = (req: Request) => {
     limit,
     search,
     categoryId,
+    city,
+    region,
+    country,
     minPrice,
     maxPrice,
     sort,
