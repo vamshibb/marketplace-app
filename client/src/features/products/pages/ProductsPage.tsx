@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { useDebounce } from "../../../shared/hooks/useDebounce";
 import { useAuthenticationGuard } from "../../auth";
 import { CategoryFilter } from "../components/CategoryFilter";
+import { LocationFilter, type LocationValues } from "../components/LocationFilter";
 import { Pagination } from "../components/Pagination";
 import { addProductClassName } from "../components/addProductButtonStyles";
 import { ProductCard } from "../components/ProductCard";
@@ -18,6 +19,7 @@ export const ProductsPage = () => {
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<ProductSort>("newest");
   const [categoryId, setCategoryId] = useState("");
+  const [location, setLocation] = useState<LocationValues>({ city: "", region: "", country: "" });
   const [view, setView] = useState<"grid" | "list">("grid");
   const requireAuthentication = useAuthenticationGuard();
   const navigate = useNavigate();
@@ -28,6 +30,9 @@ export const ProductsPage = () => {
     page,
     sort: sort === "newest" ? undefined : sort,
     categoryId: categoryId || undefined,
+    city: location.city || undefined,
+    region: location.region || undefined,
+    country: location.country || undefined,
   };
   const productsQuery = useProductsQuery(filters);
 
@@ -46,6 +51,11 @@ export const ProductsPage = () => {
     setPage(1);
   };
 
+  const handleLocationChange = (value: LocationValues): void => {
+    setLocation(value);
+    setPage(1);
+  };
+
   return (
     <div data-content-width="wide" className="w-full min-w-0 space-y-6">
       <header aria-label="Search and filter products" className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:flex-nowrap [&_input]:h-10 [&_input]:border-slate-200 [&_input]:px-3 [&_input]:py-2 [&_input]:text-sm [&_select]:h-10 [&_select]:min-w-0 [&_select]:w-full [&_select]:border-slate-200 [&_select]:bg-white [&_select]:px-2 [&_select]:py-2 [&_select]:text-sm">
@@ -57,6 +67,9 @@ export const ProductsPage = () => {
             value={categoryId}
             onChange={handleCategoryChange}
           />
+        </div>
+        <div className="min-w-0 flex-1 md:w-36 md:flex-none lg:w-44">
+          <LocationFilter value={location} onChange={handleLocationChange} />
         </div>
         <div className="min-w-0 flex-1 md:w-36 md:flex-none lg:w-44">
           <SortSelect value={sort} onChange={handleSortChange} />

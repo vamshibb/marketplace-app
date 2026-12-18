@@ -83,6 +83,9 @@ export interface ProductFilters {
   page?: number;
   sort?: ProductSort;
   categoryId?: string;
+  city?: string;
+  region?: string;
+  country?: string;
 }
 
 export interface Pagination {
