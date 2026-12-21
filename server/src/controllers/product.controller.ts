@@ -79,6 +79,15 @@ const getProductFilters = (req: Request) => {
   const city = req.query.city?.toString().trim();
   const region = req.query.region?.toString().trim();
   const country = req.query.country?.toString().trim();
+  const latitude = req.query.latitude !== undefined
+    ? Number(req.query.latitude)
+    : undefined;
+  const longitude = req.query.longitude !== undefined
+    ? Number(req.query.longitude)
+    : undefined;
+  const radiusKm = req.query.radiusKm !== undefined
+    ? Number(req.query.radiusKm)
+    : undefined;
   const minPrice = req.query.minPrice !== undefined
     ? Number(req.query.minPrice)
     : undefined;
@@ -95,6 +104,9 @@ const getProductFilters = (req: Request) => {
     city,
     region,
     country,
+    latitude,
+    longitude,
+    radiusKm,
     minPrice,
     maxPrice,
     sort,

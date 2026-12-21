@@ -3,6 +3,7 @@ import { prisma } from "../prisma/client";
 import { Prisma } from "../generated/prisma";
 import { normalizeTransactionConflict } from "../utils/transactionConflict";
 import { findRentalReservations, findAvailabilityBlocks } from "./rentalInventory.repository";
+import { haversineDistanceKm } from "../utils/haversineDistance";
 
 export const productSummaryInclude = {
   seller: {
@@ -30,6 +31,9 @@ export interface ProductFilters {
   city?: string;
   region?: string;
   country?: string;
+  latitude?: number;
+  longitude?: number;
+  radiusKm?: number;
   minPrice?: number;
   maxPrice?: number;
   sort?: string;
@@ -86,6 +90,53 @@ export const findProducts = async (
   }
 
   const skip = (filters.page - 1) * filters.limit;
+  const { latitude, longitude, radiusKm } = filters;
+  if (
+    latitude !== undefined &&
+    longitude !== undefined &&
+    radiusKm !== undefined
+  ) {
+    const candidates = await prisma.product.findMany({
+      where: {
+        ...where,
+        latitude: { not: null },
+        longitude: { not: null },
+      },
+      select: {
+        id: true,
+        latitude: true,
+        longitude: true,
+      },
+    });
+    const matches = candidates
+      .flatMap((product) => {
+        if (product.latitude === null || product.longitude === null) return [];
+        const distanceKm = haversineDistanceKm(
+          latitude,
+          longitude,
+          product.latitude,
+          product.longitude
+        );
+        return distanceKm <= radiusKm
+          ? [{ id: product.id, distanceKm }]
+          : [];
+      })
+      .sort((a, b) => a.distanceKm - b.distanceKm || a.id.localeCompare(b.id));
+    const page = matches.slice(skip, skip + filters.limit);
+    if (page.length === 0) return { products: [], total: matches.length };
+
+    const hydrated = await prisma.product.findMany({
+      where: { id: { in: page.map(product => product.id) } },
+      include: productSummaryInclude,
+    });
+    const productsById = new Map(hydrated.map(product => [product.id, product]));
+    const products = page.flatMap(({ id, distanceKm }) => {
+      const product = productsById.get(id);
+      return product ? [{ ...product, distanceKm }] : [];
+    });
+    return { products, total: matches.length };
+  }
+
   const orderBy: Prisma.ProductOrderByWithRelationInput =
     filters.sort === "oldest"
       ? { createdAt: "asc" }

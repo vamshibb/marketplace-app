@@ -59,6 +59,9 @@ export const getProductsQuerySchema = z.object({
   city: z.string().trim().min(1).max(100).optional(),
   region: z.string().trim().min(1).max(100).optional(),
   country: z.string().trim().min(1).max(100).optional(),
+  latitude: z.coerce.number().min(-90).max(90).optional(),
+  longitude: z.coerce.number().min(-180).max(180).optional(),
+  radiusKm: z.coerce.number().positive().max(200).optional(),
   minPrice: z.coerce.number().nonnegative().optional(),
   maxPrice: z.coerce.number().nonnegative().optional(),
   sort: z.enum([
@@ -77,5 +80,13 @@ export const getProductsQuerySchema = z.object({
   {
     message: "minPrice must be less than or equal to maxPrice",
     path: ["maxPrice"],
+  }
+).refine(
+  ({ latitude, longitude, radiusKm }) =>
+    [latitude, longitude, radiusKm].every(value => value === undefined) ||
+    [latitude, longitude, radiusKm].every(value => value !== undefined),
+  {
+    message: "latitude, longitude, and radiusKm must be provided together",
+    path: ["radiusKm"],
   }
 );
