@@ -24,15 +24,22 @@ export const ProductsPage = () => {
   const requireAuthentication = useAuthenticationGuard();
   const navigate = useNavigate();
   const debouncedSearch = useDebounce(search, 300);
+  const nearbyActive =
+    location.latitude !== undefined &&
+    location.longitude !== undefined &&
+    location.radiusKm !== undefined;
   const filters: ProductFilters = {
     limit: 12,
     search: debouncedSearch.trim() || undefined,
     page,
-    sort: sort === "newest" ? undefined : sort,
+    sort: nearbyActive ? undefined : sort === "newest" ? undefined : sort,
     categoryId: categoryId || undefined,
     city: location.city || undefined,
     region: location.region || undefined,
     country: location.country || undefined,
+    latitude: location.latitude,
+    longitude: location.longitude,
+    radiusKm: location.radiusKm,
   };
   const productsQuery = useProductsQuery(filters);
 

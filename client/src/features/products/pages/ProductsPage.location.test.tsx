@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 
 import type { ProductFilters } from "../types";
@@ -34,6 +34,14 @@ vi.mock("../../auth", () => ({
 }));
 
 beforeEach(() => { queryCalls.length = 0; });
+const originalGeolocation = Object.getOwnPropertyDescriptor(navigator, "geolocation");
+const setGeolocation = (value: Geolocation | undefined) => {
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value });
+};
+afterEach(() => {
+  if (originalGeolocation) Object.defineProperty(navigator, "geolocation", originalGeolocation);
+  else Reflect.deleteProperty(navigator, "geolocation");
+});
 
 it("applies trimmed location filters, clears them, and resets pagination", async () => {
   const user = userEvent.setup();
@@ -85,4 +93,83 @@ it("discards draft changes on Escape and outside click", async () => {
   expect(active.getAttribute("aria-expanded")).toBe("false");
   expect(queryCalls).toHaveLength(count);
   expect(queryCalls.at(-1)?.city).toBe("Ottawa");
+});
+
+it("applies nearby coordinates and radius, clears manual filters, and omits sort", async () => {
+  let succeed!: PositionCallback;
+  setGeolocation({ getCurrentPosition: (callback: PositionCallback) => { succeed = callback; } } as Geolocation);
+  const user = userEvent.setup();
+  render(<MemoryRouter><ProductsPage /></MemoryRouter>);
+  await user.click(screen.getByRole("button", { name: "Location" }));
+  await user.type(screen.getByLabelText("City"), "Toronto");
+  await user.click(screen.getByRole("button", { name: "Apply" }));
+  await user.selectOptions(screen.getByLabelText("Sort by"), "price_desc");
+  await user.click(screen.getByRole("button", { name: "2" }));
+  await user.click(screen.getByRole("button", { name: "Toronto" }));
+  await user.click(screen.getByRole("button", { name: "Near me" }));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Apply" }).disabled).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Use my current location" }));
+  expect(queryCalls.at(-1)?.city).toBe("Toronto");
+  succeed({ coords: { latitude: 43.65, longitude: -79.38 } } as GeolocationPosition);
+  await user.selectOptions(screen.getByLabelText("Radius"), "50");
+  await user.click(screen.getByRole("button", { name: "Apply" }));
+  expect(queryCalls.at(-1)).toMatchObject({
+    page: 1, city: undefined, region: undefined, country: undefined,
+    latitude: 43.65, longitude: -79.38, radiusKm: 50, sort: undefined,
+  });
+  expect(screen.getByRole("button", { name: "Near me · 50 km" })).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Near me · 50 km" }));
+  await user.click(screen.getByRole("button", { name: "Manual" }));
+  await user.type(screen.getByLabelText("Region / Province / State"), "Ontario");
+  await user.click(screen.getByRole("button", { name: "Apply" }));
+  expect(queryCalls.at(-1)).toMatchObject({
+    region: "Ontario", latitude: undefined, longitude: undefined, radiusKm: undefined, sort: "price_desc",
+  });
+  await user.click(screen.getByRole("button", { name: "Ontario" }));
+  await user.click(screen.getByRole("button", { name: "Clear" }));
+  expect(queryCalls.at(-1)).toMatchObject({
+    city: undefined, region: undefined, country: undefined,
+    latitude: undefined, longitude: undefined, radiusKm: undefined,
+  });
+});
+
+it.each(["denied", "unavailable"] as const)("keeps manual filtering usable when geolocation is %s", async (state) => {
+  if (state === "denied") {
+    setGeolocation({ getCurrentPosition: (_success: PositionCallback, fail: PositionErrorCallback) => fail({} as GeolocationPositionError) } as Geolocation);
+  } else setGeolocation(undefined);
+  const user = userEvent.setup();
+  render(<MemoryRouter><ProductsPage /></MemoryRouter>);
+  await user.click(screen.getByRole("button", { name: "Location" }));
+  await user.click(screen.getByRole("button", { name: "Near me" }));
+  await user.click(screen.getByRole("button", { name: "Use my current location" }));
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Apply" }).disabled).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Manual" }));
+  await user.type(screen.getByLabelText("Country"), "Canada");
+  await user.click(screen.getByRole("button", { name: "Apply" }));
+  expect(queryCalls.at(-1)).toMatchObject({ country: "Canada", latitude: undefined, radiusKm: undefined });
+});
+
+it("clears drafted coordinates before retrying geolocation", async () => {
+  let succeed!: PositionCallback;
+  let fail!: PositionErrorCallback;
+  setGeolocation({ getCurrentPosition: (success: PositionCallback, error: PositionErrorCallback) => {
+    succeed = success;
+    fail = error;
+  } } as Geolocation);
+  const user = userEvent.setup();
+  render(<MemoryRouter><ProductsPage /></MemoryRouter>);
+  await user.click(screen.getByRole("button", { name: "Location" }));
+  await user.click(screen.getByRole("button", { name: "Near me" }));
+  await user.click(screen.getByRole("button", { name: "Use my current location" }));
+  succeed({ coords: { latitude: 43.65, longitude: -79.38 } } as GeolocationPosition);
+  expect(await screen.findByText("Location ready. Apply to search nearby.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Use my current location" }));
+  expect(screen.queryByText("Location ready. Apply to search nearby.")).toBeNull();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Apply" }).disabled).toBe(true);
+  fail({} as GeolocationPositionError);
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.queryByText("Location ready. Apply to search nearby.")).toBeNull();
+  expect(queryCalls.at(-1)?.latitude).toBeUndefined();
 });

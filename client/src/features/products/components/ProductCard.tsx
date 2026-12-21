@@ -32,6 +32,11 @@ export const ProductCard = ({ product }: ProductCardProps): ReactElement => (
       <p className="line-clamp-2 h-10 text-sm leading-5 wrap-anywhere text-slate-600">
         {product.description}
       </p>
+      {product.distanceKm != null && (
+        <p className="self-start rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+          {product.distanceKm.toFixed(1)} km away
+        </p>
+      )}
       <div className="mt-auto flex min-w-0 items-center gap-2.5 pt-0.5">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-800">
           <UserRound className="size-4" aria-hidden="true" />

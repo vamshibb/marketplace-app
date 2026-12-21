@@ -45,6 +45,7 @@ export interface ProductSummary extends ListingSettings {
   postalCode: string | null;
   latitude: number | null;
   longitude: number | null;
+  distanceKm?: number;
   sellerId: string;
   categoryId: string | null;
   createdAt: string;
@@ -88,6 +89,9 @@ export interface ProductFilters {
   city?: string;
   region?: string;
   country?: string;
+  latitude?: number;
+  longitude?: number;
+  radiusKm?: number;
 }
 
 export interface Pagination {
