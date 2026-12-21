@@ -21,3 +21,31 @@ export const findOverlappingRentalReservations = (productId: string, from: Date,
 
 export const findOverlappingAvailabilityBlocks = (productId: string, from: Date, to: Date, db: Prisma.TransactionClient = prisma) =>
   findAvailabilityBlocks(productId, db, { from, to });
+
+export const findOverlappingRentalReservationsForProducts = (
+  productIds: string[],
+  from: Date,
+  to: Date,
+) => prisma.order.findMany({
+  where: {
+    productId: { in: productIds },
+    transactionType: "RENT",
+    status: { in: [OrderStatus.ACCEPTED, OrderStatus.CANCELLING, OrderStatus.ACTIVE, OrderStatus.RETURN_PENDING] },
+    requestedFrom: { lt: to },
+    requestedTo: { gt: from },
+  },
+  select: { productId: true, requestedFrom: true, requestedTo: true, quantity: true },
+});
+
+export const findOverlappingAvailabilityBlocksForProducts = (
+  productIds: string[],
+  from: Date,
+  to: Date,
+) => prisma.availabilityBlock.findMany({
+  where: {
+    productId: { in: productIds },
+    blockedFrom: { lt: to },
+    blockedTo: { gt: from },
+  },
+  select: { productId: true, blockedFrom: true, blockedTo: true, quantity: true },
+});

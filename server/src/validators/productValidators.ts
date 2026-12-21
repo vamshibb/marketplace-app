@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { dateOnly } from "./availability.validator";
 
 const productFields =
   z.object({
@@ -62,6 +63,8 @@ export const getProductsQuerySchema = z.object({
   latitude: z.coerce.number().min(-90).max(90).optional(),
   longitude: z.coerce.number().min(-180).max(180).optional(),
   radiusKm: z.coerce.number().positive().max(200).optional(),
+  availableFrom: dateOnly.optional(),
+  availableTo: dateOnly.optional(),
   minPrice: z.coerce.number().nonnegative().optional(),
   maxPrice: z.coerce.number().nonnegative().optional(),
   sort: z.enum([
@@ -88,5 +91,21 @@ export const getProductsQuerySchema = z.object({
   {
     message: "latitude, longitude, and radiusKm must be provided together",
     path: ["radiusKm"],
+  }
+).refine(
+  ({ availableFrom, availableTo }) =>
+    (availableFrom === undefined && availableTo === undefined) ||
+    (availableFrom !== undefined && availableTo !== undefined),
+  {
+    message: "availableFrom and availableTo must be provided together",
+    path: ["availableTo"],
+  }
+).refine(
+  ({ availableFrom, availableTo }) =>
+    availableFrom === undefined || availableTo === undefined ||
+    availableTo > availableFrom,
+  {
+    message: "availableTo must be after availableFrom",
+    path: ["availableTo"],
   }
 );

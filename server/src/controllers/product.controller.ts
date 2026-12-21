@@ -88,6 +88,8 @@ const getProductFilters = (req: Request) => {
   const radiusKm = req.query.radiusKm !== undefined
     ? Number(req.query.radiusKm)
     : undefined;
+  const availableFrom = req.query.availableFrom?.toString();
+  const availableTo = req.query.availableTo?.toString();
   const minPrice = req.query.minPrice !== undefined
     ? Number(req.query.minPrice)
     : undefined;
@@ -107,6 +109,8 @@ const getProductFilters = (req: Request) => {
     latitude,
     longitude,
     radiusKm,
+    availableFrom,
+    availableTo,
     minPrice,
     maxPrice,
     sort,
