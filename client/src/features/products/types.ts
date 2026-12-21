@@ -92,6 +92,8 @@ export interface ProductFilters {
   latitude?: number;
   longitude?: number;
   radiusKm?: number;
+  availableFrom?: string;
+  availableTo?: string;
 }
 
 export interface Pagination {

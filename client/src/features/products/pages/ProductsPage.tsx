@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { useDebounce } from "../../../shared/hooks/useDebounce";
 import { useAuthenticationGuard } from "../../auth";
 import { CategoryFilter } from "../components/CategoryFilter";
+import { AvailabilityFilter, type AvailabilityValues } from "../components/AvailabilityFilter";
 import { LocationFilter, type LocationValues } from "../components/LocationFilter";
 import { Pagination } from "../components/Pagination";
 import { addProductClassName } from "../components/addProductButtonStyles";
@@ -20,6 +21,7 @@ export const ProductsPage = () => {
   const [sort, setSort] = useState<ProductSort>("newest");
   const [categoryId, setCategoryId] = useState("");
   const [location, setLocation] = useState<LocationValues>({ city: "", region: "", country: "" });
+  const [availability, setAvailability] = useState<AvailabilityValues>({ availableFrom: "", availableTo: "" });
   const [view, setView] = useState<"grid" | "list">("grid");
   const requireAuthentication = useAuthenticationGuard();
   const navigate = useNavigate();
@@ -40,6 +42,8 @@ export const ProductsPage = () => {
     latitude: location.latitude,
     longitude: location.longitude,
     radiusKm: location.radiusKm,
+    availableFrom: availability.availableFrom || undefined,
+    availableTo: availability.availableTo || undefined,
   };
   const productsQuery = useProductsQuery(filters);
 
@@ -63,9 +67,14 @@ export const ProductsPage = () => {
     setPage(1);
   };
 
+  const handleAvailabilityChange = (value: AvailabilityValues): void => {
+    setAvailability(value);
+    setPage(1);
+  };
+
   return (
     <div data-content-width="wide" className="w-full min-w-0 space-y-6">
-      <header aria-label="Search and filter products" className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:flex-nowrap [&_input]:h-10 [&_input]:border-slate-200 [&_input]:px-3 [&_input]:py-2 [&_input]:text-sm [&_select]:h-10 [&_select]:min-w-0 [&_select]:w-full [&_select]:border-slate-200 [&_select]:bg-white [&_select]:px-2 [&_select]:py-2 [&_select]:text-sm">
+      <header aria-label="Search and filter products" className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm xl:flex-nowrap [&_input]:h-10 [&_input]:border-slate-200 [&_input]:px-3 [&_input]:py-2 [&_input]:text-sm [&_select]:h-10 [&_select]:min-w-0 [&_select]:w-full [&_select]:border-slate-200 [&_select]:bg-white [&_select]:px-2 [&_select]:py-2 [&_select]:text-sm">
         <div className="min-w-0 basis-full md:flex-1 md:basis-auto">
           <SearchBar value={search} onChange={handleSearchChange} />
         </div>
@@ -77,6 +86,9 @@ export const ProductsPage = () => {
         </div>
         <div className="min-w-0 flex-1 md:w-36 md:flex-none lg:w-44">
           <LocationFilter value={location} onChange={handleLocationChange} />
+        </div>
+        <div className="min-w-0 flex-1 md:w-36 md:flex-none lg:w-44">
+          <AvailabilityFilter value={availability} onChange={handleAvailabilityChange} />
         </div>
         <div className="min-w-0 flex-1 md:w-36 md:flex-none lg:w-44">
           <SortSelect value={sort} onChange={handleSortChange} />
