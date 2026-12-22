@@ -10,7 +10,7 @@ import {
 } from "./rentalInventory.repository";
 import { haversineDistanceKm } from "../utils/haversineDistance";
 import { calculateRentalAvailability } from "../utils/rentalAvailability";
-import { rankProductsBySearchRelevance } from "../utils/productSearchRelevance";
+import { rankProductsBySearchRelevance, tokenizeProductSearch } from "../utils/productSearchRelevance";
 
 export const productSummaryInclude = {
   seller: {
@@ -58,20 +58,18 @@ export const findProducts = async (
   }
 
   if (filters.search) {
-    where.OR = [
-      {
-        title: {
-          contains: filters.search,
-          mode: "insensitive",
-        },
-      },
-      {
-        description: {
-          contains: filters.search,
-          mode: "insensitive",
-        },
-      },
-    ];
+    const tokens = tokenizeProductSearch(filters.search);
+    const tokenPredicate = (token: string) => ({
+      OR: [
+        { title: { contains: token, mode: "insensitive" as const } },
+        { description: { contains: token, mode: "insensitive" as const } },
+      ],
+    });
+    if (tokens.length === 1) {
+      where.OR = tokenPredicate(tokens[0]).OR;
+    } else if (tokens.length > 1) {
+      where.AND = tokens.map(tokenPredicate);
+    }
   }
 
   if (filters.categoryId) {
