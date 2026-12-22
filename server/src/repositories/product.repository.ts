@@ -10,6 +10,7 @@ import {
 } from "./rentalInventory.repository";
 import { haversineDistanceKm } from "../utils/haversineDistance";
 import { calculateRentalAvailability } from "../utils/rentalAvailability";
+import { rankProductsBySearchRelevance } from "../utils/productSearchRelevance";
 
 export const productSummaryInclude = {
   seller: {
@@ -100,6 +101,7 @@ export const findProducts = async (
   const skip = (filters.page - 1) * filters.limit;
   const { latitude, longitude, radiusKm } = filters;
   const nearby = latitude !== undefined && longitude !== undefined && radiusKm !== undefined;
+  const relevance = Boolean(filters.search && !filters.sort && !nearby);
   const orderBy: Prisma.ProductOrderByWithRelationInput =
     filters.sort === "oldest"
       ? { createdAt: "asc" }
@@ -124,6 +126,9 @@ export const findProducts = async (
         quantityAvailable: true,
         latitude: true,
         longitude: true,
+        title: true,
+        description: true,
+        createdAt: true,
       },
     });
     if (candidates.length === 0) return { products: [], total: 0 };
@@ -146,7 +151,7 @@ export const findProducts = async (
       blocksByProduct.set(block.productId, group);
     }
 
-    const matches: Array<{ id: string; distanceKm?: number }> = [];
+    let matches: Array<{ id: string; distanceKm?: number; title: string; description: string; createdAt: Date }> = [];
     for (const product of candidates) {
       const availableEveryDay = calculateRentalAvailability(
         product.quantityAvailable,
@@ -157,7 +162,12 @@ export const findProducts = async (
       ).every(day => day.availableQuantity > 0);
       if (!availableEveryDay) continue;
       if (!nearby) {
-        matches.push({ id: product.id });
+        matches.push({
+          id: product.id,
+          title: product.title,
+          description: product.description,
+          createdAt: product.createdAt,
+        });
         continue;
       }
       if (
@@ -165,11 +175,19 @@ export const findProducts = async (
         product.latitude === null || product.longitude === null
       ) continue;
       const distanceKm = haversineDistanceKm(latitude, longitude, product.latitude, product.longitude);
-      if (distanceKm <= radiusKm) matches.push({ id: product.id, distanceKm });
+      if (distanceKm <= radiusKm) matches.push({
+        id: product.id,
+        distanceKm,
+        title: product.title,
+        description: product.description,
+        createdAt: product.createdAt,
+      });
     }
     if (nearby) {
       matches.sort((a, b) =>
         (a.distanceKm ?? 0) - (b.distanceKm ?? 0) || a.id.localeCompare(b.id));
+    } else if (relevance && filters.search) {
+      matches = rankProductsBySearchRelevance(matches, filters.search);
     }
     const page = matches.slice(skip, skip + filters.limit);
     if (page.length === 0) return { products: [], total: matches.length };
@@ -230,6 +248,27 @@ export const findProducts = async (
       return product ? [{ ...product, distanceKm }] : [];
     });
     return { products, total: matches.length };
+  }
+
+  if (relevance && filters.search) {
+    const candidates = await prisma.product.findMany({
+      where,
+      select: { id: true, title: true, description: true, createdAt: true },
+    });
+    const ranked = rankProductsBySearchRelevance(candidates, filters.search);
+    const page = ranked.slice(skip, skip + filters.limit);
+    if (page.length === 0) return { products: [], total: ranked.length };
+
+    const hydrated = await prisma.product.findMany({
+      where: { id: { in: page.map(product => product.id) } },
+      include: productSummaryInclude,
+    });
+    const productsById = new Map(hydrated.map(product => [product.id, product]));
+    const products = page.flatMap(({ id }) => {
+      const product = productsById.get(id);
+      return product ? [product] : [];
+    });
+    return { products, total: ranked.length };
   }
 
   const [products, total] = await Promise.all([

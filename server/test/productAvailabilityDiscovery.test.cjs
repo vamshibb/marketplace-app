@@ -2,14 +2,14 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
 const products = [
-  { id: "reserved", title: "Camera", description: "Camera", categoryId: "photo", listingType: "RENT", quantityAvailable: 1, price: 30, latitude: 0, longitude: 0.005, createdAt: 8 },
-  { id: "blocked", title: "Camera", description: "Camera", categoryId: "photo", listingType: "RENT", quantityAvailable: 1, price: 25, latitude: 0, longitude: 0.006, createdAt: 7 },
-  { id: "available", title: "Camera", description: "Camera", categoryId: "photo", listingType: "RENT", quantityAvailable: 1, price: 20, latitude: 0, longitude: 0.1, createdAt: 6 },
-  { id: "partial", title: "Camera", description: "Camera", categoryId: "photo", listingType: "RENT", quantityAvailable: 2, price: 15, latitude: 0, longitude: 0.01, createdAt: 5 },
-  { id: "sale", title: "Camera", description: "Camera", categoryId: "photo", listingType: "SALE", quantityAvailable: 1, price: 10, latitude: 0, longitude: 0.001, createdAt: 4 },
-  { id: "other-search", title: "Tripod", description: "Tripod", categoryId: "photo", listingType: "RENT", quantityAvailable: 1, price: 10, latitude: 0, longitude: 0.001, createdAt: 3 },
-  { id: "other-category", title: "Camera", description: "Camera", categoryId: "tools", listingType: "RENT", quantityAvailable: 1, price: 10, latitude: 0, longitude: 0.001, createdAt: 2 },
-  { id: "far", title: "Camera", description: "Camera", categoryId: "photo", listingType: "RENT", quantityAvailable: 1, price: 10, latitude: 0, longitude: 0.5, createdAt: 1 },
+  { id: "reserved", title: "Camera", description: "Camera", categoryId: "photo", listingType: "RENT", quantityAvailable: 1, price: 30, latitude: 0, longitude: 0.005, createdAt: new Date("2027-01-08") },
+  { id: "blocked", title: "Camera", description: "Camera", categoryId: "photo", listingType: "RENT", quantityAvailable: 1, price: 25, latitude: 0, longitude: 0.006, createdAt: new Date("2027-01-07") },
+  { id: "available", title: "Camera", description: "Camera", categoryId: "photo", listingType: "RENT", quantityAvailable: 1, price: 20, latitude: 0, longitude: 0.1, createdAt: new Date("2027-01-06") },
+  { id: "partial", title: "Camera", description: "Camera", categoryId: "photo", listingType: "RENT", quantityAvailable: 2, price: 15, latitude: 0, longitude: 0.01, createdAt: new Date("2027-01-05") },
+  { id: "sale", title: "Camera", description: "Camera", categoryId: "photo", listingType: "SALE", quantityAvailable: 1, price: 10, latitude: 0, longitude: 0.001, createdAt: new Date("2027-01-04") },
+  { id: "other-search", title: "Tripod", description: "Tripod", categoryId: "photo", listingType: "RENT", quantityAvailable: 1, price: 10, latitude: 0, longitude: 0.001, createdAt: new Date("2027-01-03") },
+  { id: "other-category", title: "Camera", description: "Camera", categoryId: "tools", listingType: "RENT", quantityAvailable: 1, price: 10, latitude: 0, longitude: 0.001, createdAt: new Date("2027-01-02") },
+  { id: "far", title: "Camera", description: "Camera", categoryId: "photo", listingType: "RENT", quantityAvailable: 1, price: 10, latitude: 0, longitude: 0.5, createdAt: new Date("2027-01-01") },
 ];
 const from = new Date("2027-01-01T00:00:00.000Z");
 const to = new Date("2027-01-04T00:00:00.000Z");
