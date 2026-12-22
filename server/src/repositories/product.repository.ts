@@ -11,6 +11,7 @@ import {
 import { haversineDistanceKm } from "../utils/haversineDistance";
 import { calculateRentalAvailability } from "../utils/rentalAvailability";
 import { rankProductsBySearchRelevance, tokenizeProductSearch } from "../utils/productSearchRelevance";
+import { calculateNearbyBoundingBox } from "../utils/nearbyBoundingBox";
 
 export const productSummaryInclude = {
   seller: {
@@ -47,6 +48,49 @@ export interface ProductFilters {
   maxPrice?: number;
   sort?: string;
 }
+
+const nearbyCandidateWhere = (
+  baseWhere: Prisma.ProductWhereInput,
+  latitude: number,
+  longitude: number,
+  radiusKm: number
+): Prisma.ProductWhereInput => {
+  const bounds = calculateNearbyBoundingBox(latitude, longitude, radiusKm);
+  const where: Prisma.ProductWhereInput = {
+    ...baseWhere,
+    latitude: {
+      not: null,
+      gte: bounds.latitudeMin,
+      lte: bounds.latitudeMax,
+    },
+    longitude: { not: null },
+  };
+
+  if (bounds.longitudeMin !== undefined && bounds.longitudeMax !== undefined) {
+    if (bounds.wrapsLongitude) {
+      const existingAnd = baseWhere.AND
+        ? Array.isArray(baseWhere.AND) ? baseWhere.AND : [baseWhere.AND]
+        : [];
+      where.AND = [
+        ...existingAnd,
+        {
+          OR: [
+            { longitude: { gte: bounds.longitudeMin } },
+            { longitude: { lte: bounds.longitudeMax } },
+          ],
+        },
+      ];
+    } else {
+      where.longitude = {
+        not: null,
+        gte: bounds.longitudeMin,
+        lte: bounds.longitudeMax,
+      };
+    }
+  }
+
+  return where;
+};
 
 export const findProducts = async (
   filters: ProductFilters,
@@ -113,11 +157,9 @@ export const findProducts = async (
     const from = new Date(`${filters.availableFrom}T00:00:00.000Z`);
     const to = new Date(`${filters.availableTo}T00:00:00.000Z`);
     const candidates = await prisma.product.findMany({
-      where: {
-        ...where,
-        listingType: "RENT",
-        ...(nearby ? { latitude: { not: null }, longitude: { not: null } } : {}),
-      },
+      where: nearby && latitude !== undefined && longitude !== undefined && radiusKm !== undefined
+        ? nearbyCandidateWhere({ ...where, listingType: "RENT" }, latitude, longitude, radiusKm)
+        : { ...where, listingType: "RENT" },
       ...(!nearby ? { orderBy } : {}),
       select: {
         id: true,
@@ -208,11 +250,7 @@ export const findProducts = async (
     radiusKm !== undefined
   ) {
     const candidates = await prisma.product.findMany({
-      where: {
-        ...where,
-        latitude: { not: null },
-        longitude: { not: null },
-      },
+      where: nearbyCandidateWhere(where, latitude, longitude, radiusKm),
       select: {
         id: true,
         latitude: true,

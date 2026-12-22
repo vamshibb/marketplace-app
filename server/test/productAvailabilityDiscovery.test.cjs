@@ -1,5 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { matchesProductWhere } = require("./helpers/productWhere.cjs");
 
 const products = [
   { id: "reserved", title: "Camera", description: "Camera", categoryId: "photo", listingType: "RENT", quantityAvailable: 1, price: 30, latitude: 0, longitude: 0.005, createdAt: new Date("2027-01-08") },
@@ -33,21 +34,8 @@ require.cache[prismaPath] = {
         findMany: async (query) => {
           calls.products.push(query);
           const where = query.where;
-          let matching = products.filter(product =>
-            (!where.listingType || product.listingType === where.listingType) &&
-            (!where.categoryId || product.categoryId === where.categoryId) &&
-            (!where.OR || where.OR.some(clause => {
-              const [field, condition] = Object.entries(clause)[0];
-              return product[field].toLowerCase().includes(condition.contains.toLowerCase());
-            })) &&
-            (!where.price || (
-              (where.price.gte === undefined || product.price >= where.price.gte) &&
-              (where.price.lte === undefined || product.price <= where.price.lte)
-            )) &&
-            (!where.latitude || product.latitude !== null) &&
-            (!where.longitude || product.longitude !== null) &&
-            (!where.id || where.id.in.includes(product.id))
-          );
+          let matching = products.filter(product => matchesProductWhere(product, where));
+          query.candidateIds = matching.map(product => product.id);
           if (query.orderBy) {
             const [field, direction] = Object.entries(query.orderBy)[0];
             matching = matching.sort((a, b) => direction === "asc" ? a[field] - b[field] : b[field] - a[field]);
@@ -108,6 +96,7 @@ test("pagination runs after availability filtering and honors existing sort", as
 });
 
 test("nearby availability composes with search and category and keeps nearest-first order", async () => {
+  calls.products.length = calls.reservations.length = calls.blocks.length = 0;
   const result = await findProducts({
     ...dateFilters, page: 1, limit: 10, search: "camera", categoryId: "photo",
     latitude: 0, longitude: 0, radiusKm: 20,
@@ -115,6 +104,8 @@ test("nearby availability composes with search and category and keeps nearest-fi
   assert.equal(result.total, 2);
   assert.deepEqual(result.products.map(product => product.id), ["partial", "available"]);
   assert.ok(result.products[0].distanceKm < result.products[1].distanceKm);
+  assert.deepEqual(calls.products[0].candidateIds, ["reserved", "blocked", "available", "partial"]);
+  assert.equal(calls.reservations[0].productId.in.includes("far"), false);
 });
 
 test("date validation requires a real, ordered pair", () => {

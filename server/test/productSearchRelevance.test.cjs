@@ -1,5 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { matchesProductWhere } = require("./helpers/productWhere.cjs");
 
 const products = [
   { id: "exact-b", title: "  CAMERA  ", description: "Body", createdAt: new Date("2027-01-03"), price: 30, latitude: 0, longitude: 0.2, listingType: "RENT", quantityAvailable: 1, categoryId: "photo" },
@@ -12,14 +13,6 @@ const products = [
 ];
 let activeProducts = products;
 let blockedProductId = "exact-a";
-const matchesSearch = (product, where) => {
-  const matchesGroup = (group) => group.OR.some(clause => {
-    const [field, condition] = Object.entries(clause)[0];
-    return product[field].toLowerCase().includes(condition.contains.toLowerCase());
-  });
-  return (!where.OR || matchesGroup({ OR: where.OR })) &&
-    (!where.AND || where.AND.every(matchesGroup));
-};
 const calls = [];
 const prismaPath = require.resolve("../src/prisma/client");
 require.cache[prismaPath] = {
@@ -32,12 +25,7 @@ require.cache[prismaPath] = {
         findMany: async (query) => {
           calls.push(query);
           const { where } = query;
-          let matching = activeProducts.filter(product =>
-            (!where.listingType || product.listingType === where.listingType) &&
-            (!where.categoryId || product.categoryId === where.categoryId) &&
-            matchesSearch(product, where) &&
-            (!where.id || where.id.in.includes(product.id))
-          );
+          let matching = activeProducts.filter(product => matchesProductWhere(product, where));
           if (query.orderBy) {
             const [field, direction] = Object.entries(query.orderBy)[0];
             matching = matching.sort((a, b) =>
@@ -50,7 +38,7 @@ require.cache[prismaPath] = {
         },
         count: async ({ where }) => {
           calls.push({ countWhere: where });
-          return activeProducts.filter(product => matchesSearch(product, where)).length;
+          return activeProducts.filter(product => matchesProductWhere(product, where)).length;
         },
       },
       order: {
