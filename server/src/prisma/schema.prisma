@@ -184,6 +184,11 @@ model Product {
   conversations      Conversation[]
   orders             Order[]
   availabilityBlocks AvailabilityBlock[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([categoryId, createdAt(sort: Desc)])
+  @@index([listingType, createdAt(sort: Desc)])
+  @@index([price])
 }
 
 model Favorite {
@@ -361,6 +366,7 @@ model Order {
   @@index([buyerId, status])
   @@index([sellerId, status])
   @@index([createdAt(sort: Desc)])
+  @@index([productId, transactionType, status, requestedFrom])
 }
 
 model RentalDispute {
